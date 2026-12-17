@@ -62,3 +62,57 @@ Nach Code-Änderungen in `sw.js` die Konstante `VERSION` erhöhen (aktuell `ring
 
 ## Hinweis
 Safari kann lokale Daten von Websites löschen, die länger nicht geöffnet wurden. Als Home-Bildschirm-App ist das deutlich robuster. Trotzdem gelegentlich ein Backup exportieren.
+
+## Figurenbibliothek & Animationen (`figure.js`, `anim.js`)
+
+**Aufbau**
+- `figure.js` – zentrale Figurenbibliothek
+  - `T` Design-Tokens: Knochenlängen, Breiten, Farben, Konturstärke, Eigenschatten.
+  - `solve(pose)` Skelett: Gelenkwinkel (FK) bzw. Zielpunkte (IK) → Gelenkpunkte. Knochenlängen bleiben immer exakt gleich.
+  - `draw(q)` Körperkomponenten (Kopf/Gesicht/Haare, Rumpf mit Shirt, Hose, Arme mit Händen, Beine mit Schuhen) mit durchgehender Kontur je Körperschicht.
+  - `POSES`, `MOTIONS`, `TIMING`, `ASSIGN` – Bewegungsbibliothek (Grundposen, Abläufe, Timing, Zuordnung Übung → Ablauf).
+- `anim.js` – Takt, Bildausschnitt, Geräte (Ringe, Stange, Hanteln …) und Zuordnung aller übrigen Übungen (ältere Punkt-Posen, werden ebenfalls mit `figure.js` gezeichnet).
+
+**Neue Übung ergänzen (Beispiel)**
+```js
+// 1. Grundposen in POSES (Seitansicht, Blick rechts, Boden y = 97)
+lungeDown: { root: [48, 70], t: 4, aN: { sh: 4, el: 10 }, aF: { sh: -2, el: 10 },
+             lN: { to: [62, 94.2], bend: 1, foot: 90 }, lF: { to: [30, 94.2], bend: -1, foot: 20 } },
+// 2. Ablauf in MOTIONS: [Pose, Bewegungsdauer ms, Haltedauer ms, Beschriftung]
+lunge: M('R', FY, [['stand', 900, 600, '1 · Stand'], ['lungeDown', 1000, 700, '2 · Absenken'], ['stand', 1000, 300, '3 · Zurück']]),
+// 3. Zuordnung in ASSIGN
+[/^Ausfallschritte$/, 'lunge'],
+```
+Pose-Felder: `root` Becken, `t` Rumpfneigung (0 = aufrecht), `h` Kopfneigung, Arme `{sh, el}` (Schulter-/Ellenbogenwinkel, 0 = hängend) oder `{to:[x,y]}` für feste Hände, Beine `{hip, knee, foot}` oder `{to:[x,y]}` für feste Füße (IK, `bend` wählt die Knierichtung).
+
+## 3D-Animationen (Detailansicht & Training)
+
+Im großen Bildbereich (Übungsdetail und Training) zeigt die App eine 3D-Figur im Comic-Stil. Vorschaubilder in Listen bleiben die Fotos.
+
+- `rf3d.js` – 3D-Engine (three.js gebündelt), wird erst geladen, wenn eine Übung groß angezeigt wird.
+- `media3d/` – Figur (Quaternius Universal Base Characters, CC0) und Texturen.
+- Bewegungen: Für jede Übung nutzt die Engine den Ablauf aus `anim.js` (`seqFor` + Posen `P`) und überträgt ihn auf das 3D-Skelett (Hände/Füße bleiben per IK am Boden bzw. an Ringen/Stange).
+  Kniebeuge, Liegestütz, Klimmzug (auch mit Zusatzgewicht), Front Lever und Back Lever sind handgemacht.
+- Neue Übung: In `anim.js` in `seqFor` einen Ablauf zuordnen – die 3D-Ansicht folgt automatisch.
+- Ausschalten: in `config.js` `anim3d: false` (dann wieder die gezeichnete Animation).
+- Quellcode der Engine: `tools/rf3d-src/` (Build: `npm i three@0.170.0 esbuild`, dann `npx esbuild tools/rf3d-src/src.js --bundle --minify --format=iife --outfile=rf3d.js`).
+
+### Vorschaubilder ohne Foto
+Übungen ohne Foto zeigen in Listen ein Standbild der 3D-Animation (Sammelbilder `media3d/thumbs/s*.jpg`).
+Nach neuen Übungen oder geänderten Bewegungen: `python tools/make_3d_thumbs.py`, danach in `config.js` `mediaV` erhöhen.
+Sobald eine Übung ein Foto in `media/` hat, wird automatisch das Foto verwendet.
+
+### Korrektur-Stand (Prüfstand-Runde 2)
+- Wirbelsäule als gekoppelte Kette (`spineCurve`): Krümmung auf spine_01–03 + Hals verteilt, je Segment begrenzt; `alignLine` richtet danach die Rumpflinie Becken→Schulter exakt aus (Front/Back Lever, Planche).
+- Beinstufen parametrisch (`STAGE`, `PL_STAGE`, `stageDirs`): Hüftbeugung, Kniebeugung, Abspreizen – gemeinsam für Front Lever, Back Lever und Planche.
+- Bankdrücken: Bahn Schulter → unteres Brustbein, Ellbogen ~53° unten.
+- Weiche Schatten (VSM 2048, Schattenkamera folgt dem Motiv, bei Wandgeräten Licht von vorne).
+- Verdeckende Geräte (`addOcc`): Wand/Board/Hantelscheiben werden automatisch transparent; manuell über `RF3D.setGhost(true|false|null)`.
+- Campus: Zug → Greifen → Fangen, Fingerkuppen auf der Sprossen-Oberkante.
+- Hollow Body (`HOLLOW`): Becken-Rückkippung (`pelvicTilt`) + Korrektur-Morph `backFillMorph` (Lendenmulde gefüllt) in Planche und Hebeln; Tuck Hebel 118°/124°, Planche 126°/132°; `limitHipFlex` begrenzt die Hüftbeugung auch in Übergängen.
+- Griff-System: `seatHands` (Hand exakt auf Stange/Holm/Hantel, Knöchelachse ausgerichtet, Körper rückt nach), `wrapFingers` (jeder Finger um den Radius, Daumen von der Gegenseite, Ergebnis zwischengespeichert), Ringe/Hanteln folgen dem Griffzentrum; QA über `RF3D._int.gripCheck(F, 'pull'|'bench'|'dips'|'ring')`.
+- Gewichtscheibe am Gürtel: kritisch gedämpfte Kettenrichtung (`PEND`), weicht den Oberschenkeln stetig aus.
+- Gerader Rücken als Standard (`BACK_FILL_STD`, Ausnahmen über `SPINE_FREE`): wie im Tuck, Rumpfvorlage aus der Hüfte.
+- Bodenschutz (`floorGuard`) für alle Übungen: Knie, Fuß und Zehen dringen nie in den Boden ein.
+- Neue Bewegungen: Pike-Liegestütz-Familie (`pikePush`: Boden, Füße erhöht, halber Handstand gestreckt/gehockt mit Box), Bankdrücken schräg (30°, Schrägbank) und Floor Press (Boden).
+- QA-Messung am geskinnten Mesh: `RF3D._int.measure(F)` (Rückenlinie, Abweichung, Luft Oberschenkel–Bauch, Hüft-/Kniewinkel).

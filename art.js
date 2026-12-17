@@ -111,12 +111,19 @@ function art(pose, opts = {}) {
 <rect width="100%" height="100%" fill="${bg}"/><svg width="100%" height="100%" viewBox="${vb}" preserveAspectRatio="xMidYMid meet" style="overflow:visible" opacity="${opts.op || 1}">${scene(p, id)}${figure(p)}${extras(p)}</svg><rect width="100%" height="100%" fill="url(#${id}l)"/></svg>`;
 }
 function exArt(ex, light = false, mode = 'thumb') {
-  const base = art(poseFor(ex), { bg: CATBG[ex.cat] || CATBG.hero });
   const C = window.RF_CONFIG || {}; const MI = window.RF_MEDIA;
+  // Großansicht (Detail & Training): 3D-Animation; bis sie geladen ist, die gezeichnete Animation
+  if (mode === 'video' && C.anim3d !== false && ex && ex.name && window.RF_ANIM) return `<div class="rf3d" data-ex="${ex.name.replace(/"/g, '&quot;')}">${window.RF_ANIM.svg(ex, true)}</div>`;
+  const hasImg = ex.slug && MI && C.images && MI.img.has(ex.slug);
+  // Ohne Foto: gezeichneter Bewegungsablauf (groß animiert, klein als Standbild)
+  const base = !hasImg && window.RF_ANIM && ex.name ? window.RF_ANIM.svg(ex, mode === 'video') : art(poseFor(ex), { bg: CATBG[ex.cat] || CATBG.hero });
   if (!ex.slug || !MI) return base;
+  // Ohne Foto: Standbild der 3D-Animation als Vorschau
+  if (!hasImg && C.thumbs3d !== false && MI.thumb && MI.thumb.map[ex.slug]) { const T = MI.thumb, [sh, i] = T.map[ex.slug]; const c = i % T.cols, r = Math.floor(i / T.cols);
+    return base + `<div class="t3d" style="background-image:url(${C.model3d || 'media3d/'}thumbs/s${sh}.jpg${C.mediaV ? '?v=' + C.mediaV : ''});background-size:${T.cols * 100}% ${T.rows * 100}%;background-position:${(c / (T.cols - 1) * 100).toFixed(3)}% ${(r / (T.rows - 1) * 100).toFixed(3)}%"></div>`; }
   const dir = C.mediaDir || 'media/';
   let s = base;
-  if (C.images && MI.img.has(ex.slug)) s += `<img src="${dir}${ex.slug}.${C.imageExt || 'jpg'}" loading="lazy" alt="" onerror="this.remove()">`;
+  if (C.images && MI.img.has(ex.slug)) s += `<img src="${dir}${ex.slug}.${C.imageExt || 'jpg'}${C.mediaV ? '?v=' + C.mediaV : ''}" loading="lazy" alt="" onerror="this.remove()">`;
   if (mode === 'video' && C.videos && MI.vid.has(ex.slug)) s += `<video src="${dir}${ex.slug}.${C.videoExt || 'mp4'}" autoplay muted loop playsinline preload="metadata" onerror="this.remove()"></video>`;
   return s;
 }
@@ -125,30 +132,64 @@ function exArt(ex, light = false, mode = 'thumb') {
 const EQI = {};
 const eqIcon = n => `<svg viewBox="0 0 100 100">${EQI[n] || ''}</svg>`;
 
-/* Muskelkarte: weiche Körperform, Muskeln als Ellipsen mit Verlauf, aktive Muskeln pulsieren sanft */
-const BODY = `<g fill="#E6E9F0" stroke="#E6E9F0" stroke-linecap="round" stroke-linejoin="round">
-<ellipse cx="50" cy="15" rx="8.5" ry="10.5" stroke="none"/><rect x="46" y="23" width="8" height="8" rx="3" stroke="none"/>
-<path d="M33 34 Q50 29 67 34 Q72 37 71 46 Q70 64 65 80 Q62 92 63 104 L37 104 Q38 92 35 80 Q30 64 29 46 Q28 37 33 34Z" stroke="none"/>
-<path d="M31 38 L25 70 L21 100" fill="none" stroke-width="10"/><path d="M69 38 L75 70 L79 100" fill="none" stroke-width="10"/>
-<path d="M43 102 L41 150 L41 196" fill="none" stroke-width="14"/><path d="M57 102 L59 150 L59 196" fill="none" stroke-width="14"/></g>`;
-const M = {
-  f: [['Nacken', 50, 30, 5, 2.6, 0], ['Schultern', 31, 41, 5.6, 6.6, -12], ['Schultern', 69, 41, 5.6, 6.6, 12], ['Brust', 42.5, 50, 8, 5.8, -6], ['Brust', 57.5, 50, 8, 5.8, 6], ['Bizeps', 26, 58, 3.6, 8.5, 10], ['Bizeps', 74, 58, 3.6, 8.5, -10],
-    ['Unterarme', 22.6, 85, 3.3, 10, 6], ['Unterarme', 77.4, 85, 3.3, 10, -6], ['Bauch', 50, 74, 6.6, 14, 0], ['Seitliche Bauchmuskeln', 39.5, 77, 3.2, 10, -8], ['Seitliche Bauchmuskeln', 60.5, 77, 3.2, 10, 8],
-    ['Hüftbeuger', 44, 99, 3.6, 5, 25], ['Hüftbeuger', 56, 99, 3.6, 5, -25], ['Hüfte', 44, 99, 3.6, 5, 25], ['Hüfte', 56, 99, 3.6, 5, -25], ['Beinstrecker', 41.5, 128, 6, 17, 3], ['Beinstrecker', 58.5, 128, 6, 17, -3],
-    ['Adduktoren', 46.8, 121, 2.4, 11, -4], ['Adduktoren', 53.2, 121, 2.4, 11, 4], ['Schienbein', 40.6, 170, 3.2, 13, 1], ['Schienbein', 59.4, 170, 3.2, 13, -1]],
-  b: [['Nacken', 50, 33, 11, 5, 0], ['Oberer Rücken', 50, 45, 13, 7.5, 0], ['Schultern', 31, 41, 5.6, 6.6, -12], ['Schultern', 69, 41, 5.6, 6.6, 12], ['Trizeps', 26, 59, 3.6, 8.5, 10], ['Trizeps', 74, 59, 3.6, 8.5, -10],
-    ['Latissimus', 39.5, 63, 5.4, 13, 14], ['Latissimus', 60.5, 63, 5.4, 13, -14], ['Unterer Rücken', 50, 87, 6.5, 7, 0], ['Unterarme', 22.6, 85, 3.3, 10, 6], ['Unterarme', 77.4, 85, 3.3, 10, -6],
-    ['Gesäß', 44, 107, 7, 7.6, 0], ['Gesäß', 56, 107, 7, 7.6, 0], ['Beinbeuger', 41.5, 134, 5.8, 16, 3], ['Beinbeuger', 58.5, 134, 5.8, 16, -3], ['Waden', 40.6, 167, 4.6, 12, 2], ['Waden', 59.4, 167, 4.6, 12, -2]],
+/* Muskelkarte: anatomische Figur (vorne/hinten), beanspruchte Muskeln blau – 4 Stile (flach, leuchtend, plastisch, kontur) */
+// Rechte Körperhälfte (x ≥ 50), wird gespiegelt
+const SIL = 'M50 22 L54 22 L54.5 27 Q60 29 66 31 Q71.5 33 72.5 39 Q74 47 74.5 56 Q76 63 77.5 70 Q80.5 80 82 91 Q85.5 95 86 100 Q85.5 105 82.5 107 Q80.5 106 80.5 103 Q78.5 99 78 94 Q74 84 71 74 Q69 67 68.5 61 Q66.5 53 65 47 Q64 55 63 61 Q61.5 69 62 76 Q65 84 65.5 92 Q66 108 63.5 124 Q62 130 61.5 134 Q63 146 61 160 Q59 171 58.5 179 Q61 186 61.5 191 Q57 194 52.5 193 Q51.8 186 52.5 179 Q52 168 52 158 Q51.6 146 52.3 134 Q51.5 126 51.5 118 Q51 108 50 100 Z';
+const MUS = {
+  f: [
+    ['Nacken', 'M54.3 25.5 Q59 28.5 64 30.8 Q58.5 31.5 54.6 30.2 Z'],
+    ['Schultern', 'M64.2 31.2 Q70.8 31.6 72.3 38.5 Q72.2 44.5 68.4 47.2 Q65.6 41 63.2 35.4 Z'],
+    ['Brust', 'M50.8 33 Q58 30.6 63.4 33.8 Q66.4 39 66 43.6 Q61.5 48.2 55.5 48.4 Q51.8 47.6 50.8 45 Z'],
+    ['Bizeps', 'M66.3 46.5 Q70.6 46.6 72.3 52.8 Q72.6 58.6 70.2 62.2 Q67.4 59 66.4 53.5 Z'],
+    ['Unterarme', 'M69.6 63.2 Q74.6 64.4 77.4 72.6 Q79.8 81.5 80.6 89.2 Q77.6 86 75 79.8 Q71.4 71.5 69.6 63.2 Z'],
+    ['Bauch', 'M51 49.5 Q55.8 49 57.4 50.4 L57.6 83 Q55 87.5 51 88.5 Z'],
+    ['Seitliche Bauchmuskeln', 'M57.9 50.8 Q61.6 51.6 62.4 58 Q61.3 66 61.6 74.4 Q60 80.2 58 82.8 Z'],
+    ['Hüftbeuger', 'M54.2 90.5 Q58.6 87.6 62.6 89.4 Q60.4 95 56.2 99.4 Q54.6 95 54.2 90.5 Z'],
+    ['Adduktoren', 'M50.6 99.6 Q53.8 99 55.4 102.5 Q55.1 111 53 119.5 Q51.4 112 50.6 99.6 Z'],
+    ['Beinstrecker', 'M55.9 100.5 Q61.5 92.5 64.8 99.5 Q65.4 112 61.8 126.2 Q58.3 129.6 54.5 127 Q53.4 121 54.2 114 Q54.4 106 55.9 100.5 Z'],
+    ['Schienbein', 'M54.1 136 Q57.8 135.2 58.6 141 Q58.4 156 56.2 170.5 Q54.6 160 54.1 136 Z'],
+    ['Waden', 'M58.9 137 Q61.6 139 61.4 147 Q60.4 156 58.9 160 Q59.6 148 58.9 137 Z'],
+  ],
+  b: [
+    ['Nacken', 'M50.2 23.5 L54.2 23.5 L54.6 28.6 Q52 31 50.2 31.5 Z'],
+    ['Oberer Rücken', 'M50.2 32 Q55.5 28.6 64 30.6 Q61.5 35.6 57.8 40.2 Q54.5 45.5 50.2 50 Z'],
+    ['Schultern', 'M64.4 31.2 Q71 32 72.4 39 Q71.4 44.8 67.8 46 Q66 40 63.4 35.2 Z'],
+    ['Trizeps', 'M66.6 46.6 Q71.6 47.4 72.8 54 Q72.4 60 69.9 62.4 Q67.2 57.8 66.6 46.6 Z'],
+    ['Unterarme', 'M69.8 63.4 Q75 64.6 77.6 73 Q79.8 81.8 80.5 89 Q77.4 85.8 74.8 79.6 Q71.4 71.2 69.8 63.4 Z'],
+    ['Latissimus', 'M58.4 41.4 Q62.6 38.4 64.6 44.5 Q63.6 55 61.2 64.5 Q58.4 71.6 54 76.6 Q51.6 66 52.6 55 Q55.2 46.4 58.4 41.4 Z'],
+    ['Unterer Rücken', 'M50.4 66 Q53.4 70 55 78 Q56.2 83.5 54.6 87.6 Q52.2 87.8 50.4 87 Z'],
+    ['Gesäß', 'M50.6 88.6 Q57.4 84.2 63.6 88.2 Q66.2 94.6 63.6 100.4 Q57.6 103.6 51.4 101.6 Q50.4 95 50.6 88.6 Z'],
+    ['Beinbeuger', 'M52.4 104 Q58.4 101.8 63.2 105.4 Q63.4 116 60.4 128.4 Q57 130.6 53.6 127.6 Q52 116 52.4 104 Z'],
+    ['Waden', 'M52.9 135.6 Q58.6 133 61.2 140 Q61.4 151 58.4 160.4 Q55.2 160.8 53.6 155 Q52.4 145 52.9 135.6 Z'],
+  ],
+};
+// Muskelfaser-Linien (Detail, nur dekorativ)
+const FIB = {
+  f: 'M52 40 Q57 37 62 38 M52 44 Q57 42 63 41 M51.2 57 L57.2 57 M51.2 65 L57.3 65 M51.2 73 L57.4 73 M59.6 100 Q59.4 112 58.2 124 M62.4 102 Q62.2 112 60.6 122 M67.4 50 Q69 55 69.6 60 M71.6 67 Q74.4 74 77 82',
+  b: 'M55 33 Q57.4 38 54 46 M60 46 Q60 56 57 66 M57.4 87.6 Q58.4 94 57 101 M57.8 105 Q57.6 116 56.8 127 M57 137 Q57.6 147 56.4 158 M68.8 50 Q70 55 70 60',
 };
 function muscleMap(list) {
-  const id = 'mm' + (++uid);
+  const id = 'mm' + (++uid); const st = window.RF_MMSTYLE || 'glow';
+  const hasAny = n => list.includes(n) || (n === 'Hüftbeuger' && list.includes('Hüfte'));
+  const activeFill = { flat: '#3A5BEF', glow: '#3A55F2', plastic: `url(#${id}p)`, outline: 'rgba(80,120,255,.32)' }[st];
   const side = (k, label) => {
     let i = 0;
-    const els = M[k].map(([n, x, y, rx, ry, r]) => { const on = list.includes(n); if (n === 'Hüfte' && !on) return ''; if (n === 'Hüftbeuger' && !on && list.includes('Hüfte')) return '';
-      return `<ellipse class="${on ? 'mm-on' : ''}" style="${on ? `animation-delay:${(i++) * .18}s` : ''}" cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(${r} ${x} ${y})" fill="${on ? `url(#${id}g)` : '#D4DAE6'}"/>`; }).join('');
-    return `<figure><svg viewBox="12 0 76 204"><defs><radialGradient id="${id}g" cx=".5" cy=".4" r=".7"><stop offset="0" stop-color="#6E7CFF"/><stop offset="1" stop-color="#3A4BFF"/></radialGradient><filter id="${id}f" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.2"/></filter></defs>${BODY}<g class="mm-glow" filter="url(#${id}f)">${M[k].filter(m => list.includes(m[0])).map(([n, x, y, rx, ry, r]) => `<ellipse cx="${x}" cy="${y}" rx="${rx + 1.5}" ry="${ry + 1.5}" transform="rotate(${r} ${x} ${y})" fill="#3A4BFF"/>`).join('')}</g>${els}</svg><figcaption>${label}</figcaption></figure>`;
+    const mus = MUS[k].map(([n, d]) => { const on = hasAny(n); const dl = on ? `animation-delay:${(i++) * .15}s` : '';
+      return on ? `<path d="${d}" fill="${activeFill}" stroke="${st === 'outline' ? '#3A5BEF' : st === 'plastic' ? '#2440C8' : 'none'}" stroke-width="${st === 'outline' ? .55 : .3}" class="${st === 'glow' ? 'mm-on' : ''}" style="${dl}" ${st === 'glow' ? `filter="url(#${id}g)"` : ''}/>`
+        : `<path d="${d}" fill="url(#${id}m)" stroke="#C8C9CF" stroke-width=".35"/>`; }).join('');
+    const glowUnder = st === 'glow' ? MUS[k].filter(([n]) => hasAny(n)).map(([, d], j) => `<path d="${d}" fill="#4A6BFF" class="mm-glow" style="animation-delay:${j * .15}s" filter="url(#${id}b)"/>`).join('') : '';
+    const half = `<path d="${SIL}" fill="#E6E6EA" stroke="#CBCBD1" stroke-width=".5" stroke-linejoin="round"/>${glowUnder}${mus}<path d="${FIB[k]}" fill="none" stroke="#B9BAC2" stroke-width=".25" opacity=".55"/>`;
+    return `<figure><svg viewBox="18 2 64 196"><defs>
+<linearGradient id="${id}m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F7F7F9"/><stop offset="1" stop-color="#E3E3E8"/></linearGradient>
+<radialGradient id="${id}p" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#7C97FF"/><stop offset=".55" stop-color="#3556F0"/><stop offset="1" stop-color="#1B33B8"/></radialGradient>
+<filter id="${id}g" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation=".4"/></filter>
+<filter id="${id}b" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="2.6"/></filter></defs>
+<g id="${id}H${k}">${half}</g><use href="#${id}H${k}" transform="translate(100 0) scale(-1 1)"/>
+<path d="M50 22 L50 100" stroke="#D2D3D8" stroke-width=".3" opacity="${k === 'b' ? .8 : .4}"/>
+<ellipse cx="50" cy="12.5" rx="6.6" ry="8.6" fill="#CDCDD2"/><path d="M47 20 Q50 23.5 53 20 L53.6 24 L46.4 24 Z" fill="#CDCDD2"/>
+${st === 'plastic' ? '' : ''}</svg><figcaption>${label}</figcaption></figure>`;
   };
-  return `<div class="body-map">${side('f', 'Vorne')}${side('b', 'Hinten')}</div>`;
+  return `<div class="body-map mmst-${st}">${side('f', 'Vorne')}${side('b', 'Hinten')}</div>`;
 }
 
 /* UI-Icons */
@@ -175,4 +216,21 @@ const I = {
   info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
 };
 window.RF_ART = { art, exArt, poseFor, eqIcon, muscleMap, I, CATBG };
+})();
+
+/* 3D-Animationen: Engine erst laden, wenn ein Video-Platz erscheint */
+(function () {
+  let loading = null;
+  const load = () => loading || (loading = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'rf3d.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }));
+  const gl = (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } })();
+  function scan() {
+    if (!gl) return;
+    const els = [...document.querySelectorAll('.rf3d:not([data-m])')];
+    const el = els[els.length - 1]; if (!el) return;
+    els.forEach(e => e.setAttribute('data-m', '1'));
+    const ex = window.RF_DATA && window.RF_DATA.EX[el.dataset.ex]; if (!ex) return;
+    load().then(() => window.RF3D && window.RF3D.mount(el, ex)).catch(e => console.warn('3D-Animation nicht geladen', e));
+  }
+  new MutationObserver(() => scan()).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('DOMContentLoaded', scan);
 })();

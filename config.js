@@ -13,4 +13,8 @@ window.RF_CONFIG = {
   mediaDir: 'media/',
   videoExt: 'mp4',
   imageExt: 'jpg',
+  mediaV: 14,       // bei ausgetauschten Bildern erhöhen, damit Geräte nicht das alte Bild aus dem Cache zeigen
+  anim3d: true,   // 3D-Animationen in Detailansicht und Training (Engine: rf3d.js, Modell: media3d/)
+  model3d: 'media3d/',
+  thumbs3d: true,  // Vorschaubilder ohne Foto: Standbild der 3D-Animation (media3d/thumbs/)
 };

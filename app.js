@@ -17,7 +17,7 @@ const stamp = d => { const x = new Date(d); return dkey(x) + '_' + String(x.getH
 /* ---------- Speicher ---------- */
 const KEY = 'ringform_v1';
 const DEF = () => ({
-  v: 2, user: { name: 'Athlet' },
+  v: 2, user: { name: 'Sportskanone' },
   settings: { rest: 90, sound: true, warmup: true, autoShare: true, rests: { max: 180, kraft: 120, std: 90, core: 60, mob: 30 } },
   plan: { 0: [], 1: ['calisthenics'], 2: ['mobility'], 3: ['beine-gewichte'], 4: ['front-lever'], 5: ['ringtraining'], 6: [] },
   equipment: ['Turnringe', 'Fußschlaufen', 'Handgelenksbandagen', 'Band', 'Matte', 'Langhantel', 'Rack', 'Bank', 'Kurzhanteln', 'Gewichtsweste'],
@@ -25,7 +25,7 @@ const DEF = () => ({
 });
 let S;
 try { S = Object.assign(DEF(), JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { S = DEF(); }
-S.settings = Object.assign(DEF().settings, S.settings); S.settings.rests = Object.assign(DEF().settings.rests, S.settings.rests || {}); S.sync = Object.assign(DEF().sync, S.sync || {}); S.bw = S.bw || [];
+S.settings = Object.assign(DEF().settings, S.settings); S.settings.rests = Object.assign(DEF().settings.rests, S.settings.rests || {}); S.sync = Object.assign(DEF().sync, S.sync || {}); S.bw = S.bw || []; window.RF_MMSTYLE = S.settings.mm || 'glow'; if (!S.user || !S.user.name || S.user.name === 'Athlet') S.user = { ...(S.user || {}), name: 'Sportskanone' };
 // Umbenannte Workouts aus Version 1 übernehmen
 const REN = { armkiller: 'arm-pump', 'dicker-bizeps': 'bizeps-fokus' };
 Object.keys(S.plan).forEach(d => S.plan[d] = (S.plan[d] || []).map(x => REN[x] || x));
@@ -59,14 +59,15 @@ function chainOf(n) { return CHAINS.find(c => c.includes(n)); }
 function variant(n, d) { const c = chainOf(n); if (!c) return null; const i = c.indexOf(n) + d; return c[i] || null; }
 
 /* ---------- Pausen nach Belastung ---------- */
-const TIERS = [['max', 'Maximalkraft', 'Skills (Lever, Planche, Flag, Muscle Up), schwere Langhantel- und Zusatzgewichtsübungen, ≤ 6 Wdh.'], ['kraft', 'Kraft', 'Grundübungen mit ≤ 10 Wdh.'], ['std', 'Muskelaufbau', 'mehr als 10 Wdh.'], ['core', 'Core', 'Bauch- und Rumpfübungen'], ['mob', 'Mobility', 'Dehnen und Mobilisieren']];
+const TIERS = [['max', 'Maximalkraft', 'Skills (Lever, Planche, Flag, Muscle Up), alle Übungen mit Zusatzgewicht oder Langhantel, sonst ≤ 6 Wdh.'], ['kraft', 'Kraft', 'Grundübungen mit ≤ 10 Wdh.'], ['std', 'Muskelaufbau', 'mehr als 10 Wdh.'], ['core', 'Core', 'Bauch- und Rumpfübungen'], ['mob', 'Mobility', 'Dehnen und Mobilisieren']];
 const MAXRE = /Max Hangs|Minimum Edge|7\/53|Block Lift|Zweifinger|Campus(?! mit Füßen)|Einarmiges Blockieren|Einarmige Negativ|Limit-Bouldern|Board-Klettern|Front Lever|Back Lever|Planche|Human Flag|45 Grad Flag|Tiefe Flag|Muscle Up|Einarmige Klimmzüge|Einarmiger Beugehang|Einarmige Liegestütze|Bogenschütze Klimmzüge|Typewriter|Handstand Liegestütze|Handstand Ups|Dragon Flag(?! Raises Gehockt| Gehockt)|Straddle Ups|Skin The Cat|Wiener Handstand|Explosive Klimmzüge/;
 function restTier(n, p) {
   const ex = EX[n] || {};
   if (ex.cat === 'Mobility') return 'mob';
   if (MAXRE.test(n)) return 'max';
-  if ((ex.eq || []).includes('Langhantel') && p.max <= 8) return 'max';
-  if (/mit Gewicht/.test(n) && p.max <= 8) return 'max';
+  // Maximalkraft mit Zusatzlast (Langhantel, Klimmzüge/Dips mit Gewicht …) immer 3 min – unabhängig von der Wdh.-Zahl
+  if (((ex.eq || []).includes('Langhantel') || /mit Gewicht/.test(n)) && !ISO.test(n)) return 'max';
+  if (((ex.eq || []).includes('Langhantel') || /mit Gewicht/.test(n)) && p.max <= 8) return 'max';
   if (!ex.timed && p.max <= 6) return 'max';
   if (ex.cat === 'Core') return 'core';
   if (!ex.timed && p.max <= 10) return 'kraft';
@@ -145,7 +146,7 @@ const tabbar = () => `<div class="tabbar">${[['home', 'Heute', I.home], ['lib', 
 const backBar = (title, right = '') => `<div class="topbar"><button class="iconbtn" onclick="A.pop()">${I.back}</button><div class="grow ttl">${title || ''}</div>${right}</div>`;
 const wMeta = w => `${w.min} min · ${w.level}`;
 // Workout-Bild: erstes vorhandenes Übungsbild, sonst Illustration
-const wArt = w => { const MI = window.RF_MEDIA; const e = MI && (w.ex || []).map(i => EX[i.ex]).find(x => x && MI.img.has(x.slug)); return e ? exArt(e) : art(w.pose || 'stand'); };
+const wArt = w => { const MI = window.RF_MEDIA; const own = MI && EX[w.name] && MI.img.has(EX[w.name].slug) ? EX[w.name] : null; const e = own || MI && (w.ex || []).map(i => EX[i.ex]).find(x => x && MI.img.has(x.slug)); const f = (w.ex || []).map(i => EX[i.ex]).find(Boolean); return e ? exArt(e) : f ? exArt(f) : art(w.pose || 'stand'); };
 function wCard(w) {
   const pct = wPct(w.id);
   return `<button class="wcard" onclick="A.openW('${w.id}')"><div class="art-wrap">${wArt(w)}${w.group === 'mine' ? `<span class="kebab" onclick="event.stopPropagation();A.mineMenu('${w.id}')">${I.dots}</span>` : ''}${pct ? `<span class="pr">${pct}%</span>` : ''}</div><b>${esc(w.name)}</b><span>${wMeta(w)}</span></button>`;
@@ -307,9 +308,35 @@ function chartSVG(hist, range, ex, metric) {
   ${months.filter((_, i) => i % step === 0).map(m => `<text x="${x(m)}" y="${H - 4}" font-size="8" fill="#6B7088" text-anchor="middle">${new Date(m).toLocaleDateString('de-DE', { month: 'short', year: '2-digit' })}</text>`).join('')}</svg>`;
 }
 
+const GOALTXT = {
+  max: ['Maximalkraft / Skill', ['3–5 Sätze', '3–6 saubere Wdh., 1–2 Wdh. vor dem Muskelversagen'], ['3–5 Sätze', '5–15 s in perfekter Form'], 'Kurze, sehr intensive Sätze brauchen volle Erholung, sonst sinkt die Qualität der nächsten Sätze.'],
+  kraft: ['Kraft', ['3–4 Sätze', '6–12 Wdh.'], ['3–4 Sätze', '15–30 s'], 'Genug Pause, damit jeder Satz wieder nahe an die Zielvorgabe kommt.'],
+  std: ['Muskelaufbau / Kraftausdauer', ['2–4 Sätze', '10–20 Wdh., die letzten 2–3 Wdh. sind schwer'], ['2–3 Sätze', '30–45 s'], 'Mehr als 60–90 s Pause bringen hier kaum zusätzlichen Nutzen.'],
+  core: ['Rumpfkraft', ['2–3 Sätze', '10–20 Wdh.'], ['2–3 Sätze', '20–60 s'], 'Rumpfübungen erholen sich schnell.'],
+  mob: ['Beweglichkeit', ['1–3 Durchgänge', '5–10 langsame Wdh. pro Seite'], ['1–3 Durchgänge', '30–60 s pro Seite'], 'Nur kurz umsetzen – Mobility darf täglich trainiert werden.'],
+};
+function restTxt(s) { return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min` : `${s} s`; }
+function recHTML(ex) {
+  const n = ex.name; const g = exGoal(n); const R = S.settings.rests || {}; let rows;
+  const climb = /Max Hangs|Minimum Edge|Zweifinger|Sloper|Block Lift/.test(n) ? ['Maximale Fingerkraft', '3–5 Sätze à ca. 10 s (bzw. 5 Wdh. beim Block)', 'Gewicht/Leiste so wählen, dass 2–3 s Reserve bleiben', '3 min'] :
+    /Repeaters|Intermittent|Density|7\/53/.test(n) ? ['Kraftausdauer der Finger', 'Sätze wie vorgegeben (Hängen/Pause im Intervall)', 'Letzter Satz knapp vor dem Abrutschen', '3 min zwischen den Sätzen'] :
+    /Campus|Limit-Bouldern|Board-Klettern|4x4/.test(n) ? ['Maximal- und Schnellkraft', 'Wenige, maximal explosive Versuche', 'Abbrechen, sobald die Bewegung langsamer wird', '3–5 min'] :
+    /ARC/.test(n) ? ['Grundlagenausdauer', '2 × 15–20 min durchgehend leicht klettern', 'Leichter Pump erlaubt, nie dicke Unterarme', '5 min'] :
+    /Abrahangs/.test(n) ? ['Fingerkraft mit niedriger Intensität', 'ca. 10 min, viele kurze leichte Hangs', 'Gewicht über Zug am Seilzug steuern, sehr locker', 'kurz zwischen den Hangs'] : null;
+  if (climb) rows = [['Ziel', climb[0]], ['Umfang', climb[1]], ['Intensität', climb[2]], ['Pause', climb[3]]];
+  else {
+    const T = GOALTXT[g]; const v = ex.timed ? T[2] : T[1];
+    const capv = CAPS[g][ex.timed ? 1 : 0]; const nx = variant(n, 1);
+    const weighted = ex.weighted || (ex.eq || []).some(e => /hantel|Kettlebell|Gewichtsweste/.test(e));
+    const prog = g === 'mob' ? 'Bewegungsumfang langsam vergrößern' : weighted ? 'Schaffst du alle Sätze mit der Zielvorgabe, erhöht die App das Gewicht' : nx ? `Ab ${capv}${ex.timed ? ' s' : ' Wdh.'} in allen Sätzen geht es weiter zu „${nx}“` : `Ab ${capv}${ex.timed ? ' s' : ' Wdh.'} in allen Sätzen: langsamer ausführen, Zusatzgewicht oder schwerere Variante`;
+    const rest = g === 'max' ? (R.max || 180) : g === 'kraft' ? (R.kraft || 120) : g === 'std' ? (R.std || 90) : g === 'core' ? (R.core || 60) : (R.mob || 30);
+    rows = [['Ziel', T[0]], ['Umfang', v[0] + ' · ' + v[1]], ['Pause', restTxt(rest) + (g === 'kraft' && !ex.timed ? ' (bei ≤ 6 Wdh. ' + restTxt(R.max || 180) + ')' : '') + ' – ' + T[3]], ['Steigern', prog]];
+  }
+  return `<h3 class="t">Trainingsempfehlung</h3><div class="rec">${rows.map(r => `<div><span>${r[0]}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`;
+}
 function descHTML(ex) {
-  if (!ex.steps) return `<h3 class="t">Ausführung</h3><ul class="cues">${ex.cues.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`;
-  return `${ex.setup ? `<h3 class="t">Ausgangsposition</h3><p class="setup">${esc(ex.setup)}</p>` : ''}<h3 class="t">Bewegungsablauf</h3><ol class="steps">${ex.steps.map(c => `<li>${esc(c)}</li>`).join('')}</ol>${ex.tips && ex.tips.length ? `<h3 class="t">Darauf achten</h3><ul class="cues tips">${ex.tips.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}`;
+  if (!ex.steps) return `<h3 class="t">Ausführung</h3><ul class="cues">${ex.cues.map(c => `<li>${esc(c)}</li>`).join('')}</ul>${recHTML(ex)}`;
+  return `${ex.setup ? `<h3 class="t">Ausgangsposition</h3><p class="setup">${esc(ex.setup)}</p>` : ''}<h3 class="t">Bewegungsablauf</h3><ol class="steps">${ex.steps.map(c => `<li>${esc(c)}</li>`).join('')}</ol>${ex.tips && ex.tips.length ? `<h3 class="t">Darauf achten</h3><ul class="cues tips">${ex.tips.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}${recHTML(ex)}`;
 }
 /* Übungs-Infos (aus Workout-Erstellung) */
 V.exinfo = s => {
@@ -393,6 +420,7 @@ V.settings = () => `${backBar('Einstellungen')}<div class="scroll">
   <button class="lrow" onclick="A.push({t:'bw'})"><span>Körpergewicht</span><span class="muted">${curBW() ? fmtKg(curBW()) + ' kg' : 'eintragen'}</span></button></div>
   <div class="sec"><h2>Training</h2></div><div class="list">
   ${TIERS.map(([k, l, d]) => `<div class="lrow"><div><div>Pause ${l}</div><div class="small muted">${d}</div></div><span style="display:flex;gap:8px;align-items:center;flex:none"><button class="stp" onclick="A.setRest('${k}',-15)">−</button><b style="min-width:58px;text-align:center">${fmtRest(S.settings.rests[k])}</b><button class="stp" onclick="A.setRest('${k}',15)">+</button></span></div>`).join('')}
+  <div class="lrow" style="display:block"><div>Muskel-Darstellung</div><div class="small muted" style="margin:2px 0 8px">So werden die beanspruchten Muskelgruppen angezeigt.</div><div class="chips">${[['flat', 'Flach'], ['glow', 'Leuchtend'], ['plastic', 'Plastisch'], ['outline', 'Kontur']].map(([k, l]) => `<button class="chip big ${(S.settings.mm || 'glow') === k ? 'sel' : ''}" onclick="A.setMM('${k}')">${l}</button>`).join('')}</div><div style="margin-top:10px">${muscleMap(['Brust', 'Bauch', 'Latissimus', 'Beinstrecker'])}</div></div>
   <button class="lrow" onclick="A.tgl('sound')"><span>Countdown-Töne</span><span class="switch ${S.settings.sound ? 'on' : ''}"></span></button>
   <button class="lrow" onclick="A.testSound()"><span>Töne testen (3 · 2 · 1 · Start)</span>${I.sound.replace('<svg', '<svg style="width:20px;color:var(--pri)"')}</button>
   <button class="lrow" onclick="A.tgl('warmup')"><span>Aufwärmen anbieten</span><span class="switch ${S.settings.warmup ? 'on' : ''}"></span></button>
@@ -609,7 +637,7 @@ V.player = () => {
     const b = bwTxt(it.ex, c.kg, P.bw);
     return `${hd(title)}<div class="pbar"><i style="width:${pct}%"></i></div><div class="media">${exArt(ex, false, 'video')}</div>
     <div class="body"><div class="exname">${esc(nm)}${sideTxt ? ' · ' + sideTxt : ''}</div>${tags}
-    <div class="stats2">${(c.kg || ex.weighted) && !ex.timed && !ex.iv ? `<div class="sbox"><small>Wdh. · Ziel ${c.t}</small><div class="adj"><button class="stp" onclick="A.pRep(-1)">−</button><b id="prv">${P.val ?? c.t}</b><button class="stp" onclick="A.pRep(1)">+</button></div></div>` : `<div class="sbox"><small>${ex.iv ? `Wdh. à ${ex.iv.on}/${ex.iv.off} s` : ex.timed ? (c.t >= 600 ? 'Ziel (Minuten)' : 'Ziel (Sekunden)') : 'Ziel (Wdh.)'}</small><b>${ex.timed && c.t >= 600 ? Math.round(c.t / 60) : c.t}</b></div>`}${c.kg || ex.weighted ? `<div class="sbox"><small>${ex.loadProg && c.kg < 0 ? 'Entlastung' : 'Gewicht'}${b ? ' · ' + b : ''}</small><div class="adj"><button class="stp" onclick="A.pKg(-1)">−</button><b>${fmtKg(c.kg)}</b><button class="stp" onclick="A.pKg(1)">+</button></div></div>` : `<button class="sbox" onclick="A.pDetails()"><small>Technik</small><b style="font-size:16px;padding:9px 0">Ansehen ›</b></button>`}</div>
+    <div class="stats2">${(c.kg || ex.weighted) && !ex.timed && !ex.iv ? `<div class="sbox"><small>Wdh. · Ziel ${c.t}</small><div class="adj"><button class="stp" onclick="A.pRep(-1)">−</button><b id="prv">${P.val ?? c.t}</b><button class="stp" onclick="A.pRep(1)">+</button></div></div>` : `<div class="sbox"><small>${ex.iv ? `Wdh. à ${ex.iv.on}/${ex.iv.off} s` : ex.timed ? (c.t >= 600 ? 'Ziel (Minuten)' : 'Ziel (Sekunden)') : 'Ziel (Wdh.)'}</small><b>${ex.timed && c.t >= 600 ? Math.round(c.t / 60) : c.t}</b></div>`}${c.kg || ex.weighted ? `<div class="sbox"><small>${ex.loadProg && c.kg < 0 ? 'Entlastung' : 'Gewicht'} (kg)</small><div class="adj"><button class="stp" onclick="A.pKg(-1)">−</button><button class="kgnum" onclick="A.pKgSet()">${fmtKg(c.kg)}</button><button class="stp" onclick="A.pKg(1)">+</button></div><div class="bwp">${b || (P.bw ? '' : 'Körpergewicht fehlt')}</div></div>` : `<button class="sbox" onclick="A.pDetails()"><small>Technik</small><b style="font-size:16px;padding:9px 0">Ansehen ›</b></button>`}</div>
     ${c.kg || ex.weighted ? `<button class="small" style="margin-top:12px;color:var(--pri)" onclick="A.pDetails()">Technik & Verlauf ansehen</button>` : ''}</div>
     <div class="footer">${ex.iv ? `<button class="btn" onclick="A.pIv()">${I.play.replace('<svg', '<svg width="16" height="16"')} Intervall starten (${c.t} × ${ex.iv.on}/${ex.iv.off} s)</button><button class="btn ghost" onclick="A.pDone()">Ohne Timer erledigt</button>` : ex.timed ? `<button class="btn" onclick="A.pHold()">${I.play.replace('<svg', '<svg width="16" height="16"')} ${c.t} s Timer starten</button><button class="btn ghost" onclick="A.pDone()">Ohne Timer erledigt</button>` : `<button class="btn" onclick="A.pDone()">${I.ok.replace('<svg', '<svg width="18" height="18"')} Satz erledigt</button>`}</div>`;
   }
@@ -618,12 +646,15 @@ V.player = () => {
   // Pause / Eintragen
   const last = P.qi >= P.qd.length - 1; const unit = ex.timed ? 'Sekunden' : 'Wiederholungen';
   const quick = []; for (let v = Math.max(0, c.t - 3); v <= c.t + 3; v++) quick.push(v);
-  const nexts = P.qd.slice(P.qi + 1, P.qi + 3).map(x => { const ii = P.items[x.ei]; const n2 = x.ex || ii.ex; const e2 = EX[n2] || { eq: [] }; return `<div class="ex"><div class="th">${exArt(e2)}</div><div class="bd"><b>${esc(n2)}${x.side ? (x.side === 'L' ? ' · Links' : ' · Rechts') : ''}</b><div class="chips"><span class="chip">${x.t}${e2.timed ? ' s' : ' Wdh.'}</span>${x.kg ? `<span class="chip">${fmtKg(x.kg)} kg</span>` : ''}${x.kg && bwTxt(ii.ex, x.kg, P.bw) ? `<span class="chip bw">${bwTxt(ii.ex, x.kg, P.bw)}</span>` : ''}${x.wu ? '<span class="chip">Aufwärmsatz</span>' : ''}</div></div></div>`; }).join('');
+  // Als Nächstes: alle restlichen Sätze, gleiche Übung hintereinander zusammengefasst
+  const grp = []; P.qd.slice(P.qi + 1).forEach(x => { const ii = P.items[x.ei]; const n2 = x.ex || ii.ex; const g = grp[grp.length - 1]; if (g && g.n === n2 && !!g.side === !!x.side) { g.sets.push(x); if (x.side && x.side !== g.side) g.both = true; } else grp.push({ n: n2, side: x.side, ii, sets: [x] }); });
+  const rng = (a, f) => { const v = a.map(f).filter(z => z != null && z !== 0); if (!v.length) return ''; const lo = Math.min(...v), hi = Math.max(...v); return lo === hi ? fmtKg(lo) : fmtKg(lo) + '–' + fmtKg(hi); };
+  const nexts = grp.map((g, gi) => { const e2 = EX[g.n] || { eq: [] }; const n = g.both ? Math.ceil(g.sets.length / 2) : g.sets.length; const wu = g.sets.filter(x => x.wu).length; const reps = rng(g.sets, x => x.t); const kg = rng(g.sets, x => x.kg); return `<div class="ex tap${gi === 0 ? '' : ' later'}" role="button" onclick="A.exInfo(${q(g.n)})"><div class="th">${exArt(e2)}</div><div class="bd"><b>${esc(g.n)}${g.both ? ' · Links & Rechts' : g.side ? (g.side === 'L' ? ' · Links' : ' · Rechts') : ''} <span class="ib">${I.info}</span></b><div class="chips"><span class="chip">${n > 1 ? n + ' × ' : ''}${reps}${e2.timed ? ' s' : ' Wdh.'}${g.both ? ' je Seite' : ''}</span>${kg ? `<span class="chip">${kg} kg</span>` : ''}${n === 1 && g.sets[0].kg && bwTxt(g.ii.ex, g.sets[0].kg, P.bw) ? `<span class="chip bw">${bwTxt(g.ii.ex, g.sets[0].kg, P.bw)}</span>` : ''}${wu ? `<span class="chip">${wu === g.sets.length ? (g.sets.length > 1 ? 'Aufwärmsätze' : 'Aufwärmsatz') : wu + ' Aufwärmsatz' + (wu > 1 ? 'e' : '')}</span>` : ''}</div></div></div>`; }).join('');
   return `${hd(last ? 'Letzter Satz' : 'Pause')}<div class="pbar"><i style="width:${pct}%"></i></div><div class="scroll" style="padding-bottom:0"><div class="body" style="padding-top:6px">
   ${last ? '' : `<div class="ring">${ringSVG('#3A4BFF')}<div class="num"><small>${P.sw ? 'Seitenwechsel' : c.wu ? 'Pause' : TIERS.find(t => t[0] === (P.items[c.ei].rest ? '' : restTier(it.ex, P.items[c.ei])))?.[1] || 'Pause'}</small><span id="tv">${mmss(remain())}</span></div></div><div style="display:flex;gap:8px;margin-top:8px"><button class="chip big" onclick="A.pRest(-15)">−15 s</button><button class="chip big" onclick="A.pRest(15)">+15 s</button></div>`}
   ${P.confirmed ? `<div class="card" style="margin:18px 0 0;width:100%;display:flex;align-items:center;gap:10px"><span class="done-ic" style="width:34px;height:34px;border-radius:10px;margin:0">${I.ok.replace('<svg', '<svg style="width:18px;height:18px"')}</span><span style="flex:1;text-align:left">${P.val} ${ex.timed ? 's' : 'Wdh.'}${c.kg ? ' · ' + fmtKg(c.kg) + ' kg' : ''} gespeichert</span><button class="link" onclick="A.pEdit()">Ändern</button></div>`
-    : `<div class="q">Geschaffte ${unit}</div><div class="stepper"><button class="stp big" onclick="A.pVal(-1)">−</button><div class="v" id="pv">${P.val}<small>Ziel ${c.t}</small></div><button class="stp big" onclick="A.pVal(1)">+</button></div><div class="quick">${quick.map(v => `<button class="${v === P.val ? 'on' : ''}" onclick="A.pSetVal(${v})">${v}</button>`).join('')}</div>${c.kg || ex.weighted ? `<div class="q" style="margin-top:14px">Gewicht${bwTxt(it.ex, c.kg, P.bw) ? ' · ' + bwTxt(it.ex, c.kg, P.bw) : ''}</div><div class="stepper"><button class="stp big" onclick="A.pKg(-1)">−</button><div class="v">${fmtKg(c.kg)}<small>kg</small></div><button class="stp big" onclick="A.pKg(1)">+</button></div>` : ''}`}
-  </div>${!last && nexts ? `<div class="nextl"><h4>Als Nächstes</h4>${nexts}</div>` : ''}</div>
+    : `<div class="q">Geschaffte ${unit}</div><div class="stepper"><button class="stp big" onclick="A.pVal(-1)">−</button><div class="v" id="pv">${P.val}<small>Ziel ${c.t}</small></div><button class="stp big" onclick="A.pVal(1)">+</button></div><div class="quick">${quick.map(v => `<button class="${v === P.val ? 'on' : ''}" onclick="A.pSetVal(${v})">${v}</button>`).join('')}</div>${c.kg || ex.weighted ? `<div class="q" style="margin-top:14px">Gewicht</div><div class="stepper"><button class="stp big" onclick="A.pKg(-1)">−</button><button class="v kgnum" onclick="A.pKgSet()">${fmtKg(c.kg)}<small>kg${bwTxt(it.ex, c.kg, P.bw) ? ' · ' + bwTxt(it.ex, c.kg, P.bw) : ''}</small></button><button class="stp big" onclick="A.pKg(1)">+</button></div>` : ''}`}
+  </div>${!last && nexts ? `<div class="nextl"><h4>Als Nächstes <span class="small muted" style="font-family:Inter;font-weight:500">· noch ${P.qd.length - P.qi - 1} Sätze</span></h4>${nexts}</div>` : ''}</div>
   <div class="footer">${P.confirmed ? `<button class="btn ${last ? '' : 'sec2'}" onclick="A.pNext()">${last ? 'Training abschließen' : 'Pause beenden'}</button>` : `<button class="btn" onclick="A.pConfirm()">Eintragen</button>`}</div>`;
 };
 M.player = () => startTick();
@@ -637,6 +668,19 @@ function finishView() {
   <div class="body" style="margin-top:14px"><div class="q">Wie war die Belastung?</div><div class="btnrow" style="width:100%">${[['easy', 'Zu leicht'], ['ok', 'Passend'], ['hard', 'Zu schwer']].map(([k, l]) => `<button class="chip big ${P.feel === k ? 'sel' : ''}" style="flex:1;padding:13px 4px" onclick="A.pFeel('${k}')">${l}</button>`).join('')}</div></div></div>
   <div class="footer"><button class="btn" onclick="A.pSave()">Speichern</button></div>`;
 }
+
+/* Trainingsziel je Übung (für Stufenwechsel und Empfehlung) */
+const ISO = /Curls|Seitheben|Raises|Extensions|Wadenheben|Shrugs|mit Band|Tib Raises|Fingerstrecker|Wrist|Pronation|rotation mit Band|Hugs|Hip Thrusts|Bein Curls|Kniehub|Mountain|Jumping|Superman|Bird Dog|Schwimmer/;
+function exGoal(n) {
+  const ex = EX[n] || {};
+  if (ex.cat === 'Mobility') return 'mob';
+  if (MAXRE.test(n) || (ex.eq || []).includes('Langhantel') || /mit Gewicht/.test(n)) return 'max';
+  if (ex.cat === 'Core') return 'core';
+  if (ISO.test(n)) return 'std';
+  return 'kraft';
+}
+/* Ab dieser Vorgabe geht es zur nächsten Stufe: Kraft und Skills nicht ins Ausdauertraining abrutschen lassen */
+const CAPS = { max: [8, 20], kraft: [12, 30], std: [20, 45], core: [20, 60], mob: [15, 90] };
 
 /* ---------- Lernlogik ---------- */
 function learn(sess, w) {
@@ -655,7 +699,7 @@ function learn(sess, w) {
     const usedKg = sets[sets.length - 1].kg; if (usedKg != null && usedKg !== p.kg && (usedKg || ex.loadProg)) st.kg = usedKg;
     const inc = (ex.eq || []).includes('Langhantel') ? (ex.cat === 'Beine' ? 5 : 2.5) : ex.eq.includes('Gewichtsweste') || ex.loadProg ? 2.5 : 1;
     const byLoad = st.kg !== 0 || ex.loadProg;
-    const step = ex.timed ? 5 : 1; const cap = ex.timed ? (ex.cat === 'Mobility' ? 90 : 60) : 20;
+    const step = ex.timed ? 5 : 1; const cap = CAPS[exGoal(e.ex)][ex.timed ? 1 : 0];
     if (hitAll && feel !== 'hard') {
       st.ok++; st.fail = 0; const big = crushed || feel === 'easy';
       if (byLoad) { const add = big ? inc * 2 : inc; changes.push({ t: `${e.ex}: ${fmtKg(st.kg)} → ${fmtKg(st.kg + add)} kg` }); st.kg += add; }
@@ -736,6 +780,7 @@ const A = window.A = {
   delBW(i) { S.bw.splice(i, 1); save(); rerender(); },
   toggleEq(e) { const i = S.equipment.indexOf(e); i < 0 ? S.equipment.push(e) : S.equipment.splice(i, 1); save(); rerender(); },
   testSound() { initAudio(); const was = S.settings.sound; S.settings.sound = true; [3, 2, 1].forEach((k, i) => setTimeout(() => tick321(k), i * 1000)); setTimeout(() => { goTone(); S.settings.sound = was; }, 3000); },
+  setMM(k) { S.settings.mm = k; window.RF_MMSTYLE = k; save(); rerender(); },
   tgl(k) { S.settings[k] = !S.settings[k]; save(); if (k === 'sound' && S.settings.sound) { initAudio(); tick321(); } rerender(); },
   setRest(k, d) { S.settings.rests[k] = Math.min(600, Math.max(15, S.settings.rests[k] + d)); save(); rerender(); },
   catchUp(id) { dialog('Training nachholen?', `${esc(getW(id).name)} war geplant, wurde aber nicht gemacht. Jetzt nachholen?`, [{ l: 'Ansehen & starten', f: () => A.openW(id) }, { l: 'Später', c: 'sec2' }]); },
@@ -824,6 +869,7 @@ const A = window.A = {
   pSkipWarm() { P.phase = 'set'; P.tEnd = 0; savePlayer(); rerender(); },
   pWarmSkip() { P.tEnd = Date.now(); },
   pGo() { P.phase = 'set'; savePlayer(); rerender(); },
+  pKgSet() { const c = cur(); const ex = EX[P.items[c.ei].ex] || { eq: [] }; inputDialog('Gewicht in kg', String(c.kg).replace('.', ','), 'num', v => { const n = parseFloat(String(v).replace(',', '.')); if (isNaN(n)) return; c.kg = Math.round(Math.max(ex.loadProg && loadType(ex.name) === 'plus' ? -150 : 0, n) * 4) / 4; if (!c.wu) P.qd.forEach((x, i) => { if (i > P.qi && x.ei === c.ei && !x.wu) x.kg = c.kg; }); savePlayer(); rerender(); }, P.bw ? `Körpergewicht: ${fmtKg(P.bw)} kg – der Anteil in % wird automatisch angezeigt.` : 'Trage im Tab „Fortschritt“ dein Körpergewicht ein, um den Anteil in % BW zu sehen.'); },
   pKg(d) { const c = cur(); const ex = EX[P.items[c.ei].ex] || { eq: [] }; const st = ex.eq.includes('Langhantel') || ex.eq.includes('Gewichtsweste') || ex.loadProg ? 2.5 : 1; c.kg = Math.max(ex.loadProg && loadType(ex.name) === 'plus' ? -60 : 0, c.kg + d * st); if (!c.wu) P.qd.forEach((x, i) => { if (i > P.qi && x.ei === c.ei && !x.wu) x.kg = c.kg; }); savePlayer(); rerender(); },
   pDone() { P.phase = 'rest'; setRest(); savePlayer(); rerender(); },
   pHold() { initAudio(); P.phase = 'hold'; P.holdStart = Date.now() + 3000; lastLead = -1; setTimer(cur().t + 3); savePlayer(); rerender(); },
@@ -873,7 +919,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 /* ---------- Start ---------- */
 history.replaceState({}, ''); render();
 // Liste vorhandener Bilder/Videos laden (verhindert Anfragen nach fehlenden Dateien)
-try { const C = window.RF_CONFIG || {}; if (C.images || C.videos) fetch((C.mediaDir || 'media/') + 'index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => { if (!j) return; window.RF_MEDIA = { img: new Set(j.images || []), vid: new Set(j.videos || []) }; if (!P) rerender(); }).catch(() => {}); } catch (e) {}
+try { const C = window.RF_CONFIG || {}; if (C.images || C.videos) fetch((C.mediaDir || 'media/') + 'index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => { if (!j) return; window.RF_MEDIA = Object.assign(window.RF_MEDIA || {}, { img: new Set(j.images || []), vid: new Set(j.videos || []) }); if (!P) rerender(); }).catch(() => {}); fetch((C.model3d || 'media3d/') + 'thumbs/index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => { if (!j) return; window.RF_MEDIA = Object.assign(window.RF_MEDIA || { img: new Set(), vid: new Set() }, { thumb: j.map ? j : null }); if (!P) rerender(); }).catch(() => {}); } catch (e) {}
 try {
   const saved = JSON.parse(localStorage.getItem(PKEY) || 'null');
   if (saved && Date.now() - saved.start < 4 * 3600e3) dialog('Training fortsetzen?', `Du warst mitten in „${esc(saved.name)}“.`, [{ l: 'Fortsetzen', f: () => { P = saved; initAudio(); if (P.tEnd && P.tEnd < Date.now()) P.tEnd = Date.now() + 1000; stack.push({ t: 'player' }); render(); lockWake(); } }, { l: 'Verwerfen', c: 'sec2', f: () => localStorage.removeItem(PKEY) }]);

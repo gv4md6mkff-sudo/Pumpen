@@ -155,7 +155,7 @@ const W = (id, name, sub, group, level, min, pose, list, extra = {}) => ({
 });
 const WORKOUTS = [
   W('beine-gewichte', 'Beintraining mit Gewichten', 'Langhantel, Kurzhantel, volle Kraft.', 'style', 'Elite', 70, 'squat', [
-    ['Kniebeugen', 2, 8, 7, 60], ['Rumänisches Kreuzheben', 2, 8, 7, 60], ['Bulgarian Split Squats', 4, 11, 9, 12], ['Einbeinige Hip Thrusts', 2, 16, 16], ['Bein Curls lvl 2', 2, 13, 11], ['Einbeiniges Wadenheben', 4, 17, 15]]),
+    ['Kniebeugen', 3, 8, 6, 60], ['Rumänisches Kreuzheben', 3, 8, 6, 60], ['Bulgarian Split Squats', 4, 11, 9, 12], ['Einbeinige Hip Thrusts', 2, 16, 16], ['Bein Curls lvl 2', 2, 13, 11], ['Einbeiniges Wadenheben', 3, 17, 15]]),
   W('beine-kg', 'Beintraining Körpergewicht', 'Einbeinig, kontrolliert, überall machbar.', 'style', 'Fortgeschritten', 45, 'pistol', [
     ['Einbeinige Kniebeugen', 3, 8, 6], ['Bulgarian Split Squats', 3, 12, 10], ['Kosaken Kniebeugen', 3, 10, 8], ['Bein Curls lvl 1', 3, 12, 10], ['Einbeiniges Wadenheben', 3, 20, 15], ['Tib Raises', 2, 20, 15]]),
   W('calisthenics', 'Calisthenics', 'Ziehen, drücken, halten.', 'style', 'Fortgeschritten', 50, 'pull', [
@@ -300,6 +300,9 @@ const LEVELS = ['Einsteiger', 'Fortgeschritten', 'Profi', 'Elite'];
 /* Ergänzte Übungen, Ketten und ausführliche Beschreibungen (desc.js) */
 (window.RF_EXTRA || []).forEach(e => { if (!EX[e.name]) EX[e.name] = { id: e.name, cues: [], ...e }; });
 (window.RF_EXTRA_CHAINS || []).forEach(c => { if (c.every(n => EX[n])) CHAINS.push(c); });
+/* Korrekturen der Einordnung Halten ↔ Wiederholungen */
+['Schiffchen lvl 1', 'Schiffchen lvl 2', 'Schiffchen lvl 3', 'Unterarmstütz', 'Stütz RTO', 'Vierfüßlerstand lvl 1', 'Liegender Handstand', 'Unterstützter Handstand', 'Human Flag Gespreizt'].forEach(n => { if (EX[n]) EX[n].timed = true; });
+['Worlds Greatest Stretch', 'Beinschwünge Frontal', 'Beinschwünge Seitlich'].forEach(n => { if (EX[n]) EX[n].timed = false; });
 (() => { const D = window.RF_DESC || {}; Object.values(EX).forEach(e => { const d = D[e.name]; if (d) { e.setup = d.a; e.steps = d.b; e.tips = d.t || []; e.cues = d.b; } }); })();
 const slug = n => n.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 Object.values(EX).forEach(e => e.slug = slug(e.name));
