@@ -9,12 +9,10 @@
    Fehlt eine Datei, zeigt die App automatisch die Platzhalter-Grafik. */
 window.RF_CONFIG = {
   images: true,   // Fotos media/<dateiname>.jpg (fehlende werden automatisch durch die Grafik ersetzt)
-  videos: false,  // auf true setzen, sobald MP4-Animationen im Ordner liegen
+  videos: true,   // auf true setzen, sobald MP4-Animationen im Ordner liegen
   mediaDir: 'media/',
   videoExt: 'mp4',
   imageExt: 'jpg',
-  mediaV: 14,       // bei ausgetauschten Bildern erhöhen, damit Geräte nicht das alte Bild aus dem Cache zeigen
-  anim3d: true,   // 3D-Animationen in Detailansicht und Training (Engine: rf3d.js, Modell: media3d/)
-  model3d: 'media3d/',
-  thumbs3d: true,  // Vorschaubilder ohne Foto: Standbild der 3D-Animation (media3d/thumbs/)
+  mediaV: 53,
+  build: 79,       // App-Version – wird in den Einstellungen gegen alle Dateien geprüft       // bei ausgetauschten Bildern erhöhen, damit Geräte nicht das alte Bild aus dem Cache zeigen
 };

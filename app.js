@@ -1,8 +1,9 @@
+(window.RF_BUILD = window.RF_BUILD || {}).app = 79;
 /* RINGFORM – App-Logik */
 (function () {
 'use strict';
 const { EX, CHAINS, WORKOUTS, EQUIPMENT, LEVELS } = window.RF_DATA;
-const { art, exArt, poseFor, muscleMap, I } = window.RF_ART;
+const { art, exArt, seqHTML, poseFor, muscleMap, I } = window.RF_ART;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const q = s => esc(JSON.stringify(s));
@@ -26,6 +27,15 @@ const DEF = () => ({
 let S;
 try { S = Object.assign(DEF(), JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { S = DEF(); }
 S.settings = Object.assign(DEF().settings, S.settings); S.settings.rests = Object.assign(DEF().settings.rests, S.settings.rests || {}); S.sync = Object.assign(DEF().sync, S.sync || {}); S.bw = S.bw || []; window.RF_MMSTYLE = S.settings.mm || 'glow'; if (!S.user || !S.user.name || S.user.name === 'Athlet') S.user = { ...(S.user || {}), name: 'Sportskanone' };
+// Umbenannte Übungen übernehmen (Fortschritt, eigene Workouts, Verlauf)
+(() => {
+  const R = window.RF_RENAMED || {}; let n = 0;
+  const hk = s => { let x = 0x811c9dc5; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 0x01000193) >>> 0; } return x.toString(36) + '.' + s.length; };
+  const ms = s => s.split('|').map(p => { const r = R[hk(p)]; if (r) { n++; return r; } return p; }).join('|');
+  const walk = v => { if (typeof v === 'string') return ms(v); if (Array.isArray(v)) return v.map(walk); if (v && typeof v === 'object') { const o = {}; Object.keys(v).forEach(k => { o[ms(k)] = walk(v[k]); }); return o; } return v; };
+  ['prog', 'custom', 'sessions', 'plan', 'mine'].forEach(k => { if (S[k]) S[k] = walk(S[k]); });
+  if (n) try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+})();
 // Umbenannte Workouts aus Version 1 übernehmen
 const REN = { armkiller: 'arm-pump', 'dicker-bizeps': 'bizeps-fokus' };
 Object.keys(S.plan).forEach(d => S.plan[d] = (S.plan[d] || []).map(x => REN[x] || x));
@@ -66,23 +76,28 @@ function restTier(n, p) {
   if (ex.cat === 'Mobility') return 'mob';
   if (MAXRE.test(n)) return 'max';
   // Maximalkraft mit Zusatzlast (Langhantel, Klimmzüge/Dips mit Gewicht …) immer 3 min – unabhängig von der Wdh.-Zahl
-  if (((ex.eq || []).includes('Langhantel') || /mit Gewicht/.test(n)) && !ISO.test(n)) return 'max';
-  if (((ex.eq || []).includes('Langhantel') || /mit Gewicht/.test(n)) && p.max <= 8) return 'max';
+  if (ex.cat === 'Core' && !(p.max <= 6 && !ex.timed)) return 'core';
+  // Zusatzlast (Langhantel, Klimmzüge/Dips mit Gewicht …): bis 8 Wdh. 3 min, darüber 2 min
+  const loaded = ((ex.eq || []).includes('Langhantel') || /mit Gewicht/.test(n)) && !/Good Mornings|Jefferson|Carry/.test(n);
+  if (loaded && (p.max <= 8 || ex.timed)) return 'max';
+  if (loaded && !ISO.test(n)) return 'kraft';
   if (!ex.timed && p.max <= 6) return 'max';
   if (ex.cat === 'Core') return 'core';
   if (!ex.timed && p.max <= 10) return 'kraft';
   if (ex.timed && p.max <= 20 && ex.cat !== 'Core') return 'kraft';
   return 'std';
 }
-function restSec(n, p) { return p.rest || S.settings.rests[restTier(n, p)]; }
+/* Klimmzüge im Minutentakt: Pause = Rest der Minute (ca. 3 s pro Wdh.); mit Gewicht oder über 10 Wdh. volle 3 min */
+function emomRest(n, p) { if (!/jede Minute/.test(n)) return 0; const r = p.max || 0; return (p.kg > 0 || r > 10) ? (S.settings.rests.max || 180) : Math.max(20, 60 - r * 3); }
+function restSec(n, p) { return emomRest(n, p) || p.rest || S.settings.rests[restTier(n, p)]; }
 const fmtRest = s => s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' min' : s + ' s';
 
 /* ---------- Aufwärmen passend zum Workout ---------- */
 const WU = {
   pulse: [['Jumping Jacks', 40]],
-  pull: [['Schulterkreise Vorwärts', 30], ['Schulterblatt Klimmzüge lvl 1', 40], ['Passiver Hang', 30], ['Außenrotation mit Band', 30]],
-  push: [['Armkreise Rückwärts', 30], ['Schulterblatt Liegestütze lvl 1', 40], ['Protraktion Retraktion', 30]],
-  wrist: [['Handgelenk Kreise Vorne', 30], ['Unterarmstretch Extension', 30], ['Handgelenk Liegestütze lvl 1', 30]],
+  pull: [['Schulterkreise Vorwärts', 30], ['Schulterblatt Klimmzüge – Füße unterstützt', 40], ['Passiver Hang', 30], ['Außenrotation mit Band', 30]],
+  push: [['Armkreise Rückwärts', 30], ['Schulterblatt Liegestütze – auf den Knien', 40], ['Protraktion Retraktion', 30]],
+  wrist: [['Handgelenk Kreise Vorne', 30], ['Unterarmstretch Extension', 30], ['Handgelenk Liegestütze – Finger vorne', 30]],
   legs: [['Hüftkreise', 30], ['Kosaken Kniebeugen', 40], ['Knie CARs', 30], ['Beinschwünge Frontal', 30], ['Wadenheben', 30]],
   hinge: [['Jefferson Curl + Tiefe Hocke', 45], ['Worlds Greatest Stretch', 40]],
   core: [['Katze Kuh', 30], ['Bird Dog', 30]],
@@ -146,7 +161,7 @@ const tabbar = () => `<div class="tabbar">${[['home', 'Heute', I.home], ['lib', 
 const backBar = (title, right = '') => `<div class="topbar"><button class="iconbtn" onclick="A.pop()">${I.back}</button><div class="grow ttl">${title || ''}</div>${right}</div>`;
 const wMeta = w => `${w.min} min · ${w.level}`;
 // Workout-Bild: erstes vorhandenes Übungsbild, sonst Illustration
-const wArt = w => { const MI = window.RF_MEDIA; const own = MI && EX[w.name] && MI.img.has(EX[w.name].slug) ? EX[w.name] : null; const e = own || MI && (w.ex || []).map(i => EX[i.ex]).find(x => x && MI.img.has(x.slug)); const f = (w.ex || []).map(i => EX[i.ex]).find(Boolean); return e ? exArt(e) : f ? exArt(f) : art(w.pose || 'stand'); };
+const wArt = w => { const MI = window.RF_MEDIA; const hp = sl => MI && (MI.img.has(sl) || !!(MI.steps && MI.steps[sl])); if (w.cover && hp(w.cover)) return exArt({ slug: w.cover, name: w.name, cat: 'Klettern' }); const own = EX[w.name] && hp(EX[w.name].slug) ? EX[w.name] : null; const e = own || MI && (w.ex || []).map(i => EX[i.ex]).find(x => x && hp(x.slug)); const f = (w.ex || []).map(i => EX[i.ex]).find(Boolean); return e ? exArt(e) : f ? exArt(f) : art(w.pose || 'stand'); };
 function wCard(w) {
   const pct = wPct(w.id);
   return `<button class="wcard" onclick="A.openW('${w.id}')"><div class="art-wrap">${wArt(w)}${w.group === 'mine' ? `<span class="kebab" onclick="event.stopPropagation();A.mineMenu('${w.id}')">${I.dots}</span>` : ''}${pct ? `<span class="pr">${pct}%</span>` : ''}</div><b>${esc(w.name)}</b><span>${wMeta(w)}</span></button>`;
@@ -201,12 +216,27 @@ function sessRow(s) {
   return `<button class="wrow" onclick="A.push({t:'session',id:'${s.id}'})"><div class="nm"><b>${esc(s.name)}</b><span>${DAYS[d.getDay()]}, ${d.toLocaleDateString('de-DE')} · ${Math.round(s.dur / 60)} min · ${n} Sätze</span></div>${I.chev}</button>`;
 }
 
+const ATHL = /^kl-(athletik|rumpf|huefte|handgelenk|haende|dehnen|antagonist)/;
+const KGUIDE = [
+  'Fingerkraft das ganze Jahr trainieren: eine Fingerboard-Einheit pro Woche über ein Jahr bringt mehr als drei pro Woche für zwölf Wochen. Sehnen und Bänder passen sich über Monate an.',
+  'Hartes Krafttraining (Fingerboard, Limit-Bouldern, Board) nur ausgeruht und frisch – nie nach Ausdauertraining.',
+  'Kraft wächst nur im trainierten Gelenkwinkel (etwa ±15°). Wähle die Griffart bewusst; ein Satz ist vorbei, sobald die Fingerhaltung bricht – nicht erst beim Abrutschen.',
+  'Hängezeiten: 5–12 s maximal fürs Nervensystem, ca. 20 s für Muskelaufbau, 30–45 s für Sehnen und Kontaktkraft.',
+  'Problemlänge: 1–5 harte Züge trainieren Maximalkraft, 5–15 Kraftausdauer, mehr als 15 Ausdauer.',
+  'Langzeitausdauer: Pump höchstens 3/10, Arbeit zu Pause 1 : 1, mindestens 8 Wochen à ca. 2 Stunden. Kurzzeitausdauer: ca. 70 %, Arbeit zu Pause 1 : 3, 4–5 Runden, mindestens 6 Wochen, danach Ruhetag.',
+  'Vor einem Trip oder Wettkampf etwa zwei Wochen „tapern“: Umfang auf rund 40 % senken, Intensität halten.',
+  'Einarmig hängen erst, wenn einarmiges Blockieren so lange klappt wie der Hang. Ohne Füße klettern erst ab etwa 10 Klimmzügen.',
+  'Kletterathletik: Koordination vor Stabilität vor Kraft. Einsteiger 2–3× pro Woche (30–45 min), Fortgeschrittene 3–4× (45–75 min), Profis öfter. Ohne Pausentag dazwischen die Intensität senken.',
+  'Schmerzfrei trainieren und täglich ein paar Minuten dehnen; Unterarmstrecker und kleine Handmuskeln regelmäßig mittrainieren.',
+];
 function library() {
   const g = k => allW().filter(w => w.group === k);
   return `<div class="topbar" style="padding-bottom:0"><h1 class="h1 grow" style="padding-left:4px">Bibliothek</h1><button class="iconbtn" onclick="A.push({t:'settings'})">${I.gear}</button></div><div class="scroll">
   <button class="search" onclick="A.push({t:'lib'})">${I.search}<span class="muted" style="flex:1;text-align:left">${Object.keys(EX).length} Übungen durchsuchen</span></button>
   <div class="sec"><h2>Skills</h2></div><div class="hscroll">${g('skill').map(wCard).join('')}</div>
-  <div class="sec"><h2>Klettern & Bouldern</h2></div><div class="hscroll">${g('climb').map(wCard).join('')}</div>
+  <div class="sec"><h2>Klettern & Bouldern</h2></div><div class="hscroll">${g('climb').filter(w => !ATHL.test(w.id)).map(wCard).join('')}</div>
+  <div class="sec"><h2>Kletterathletik & Prävention</h2></div><div class="hscroll">${g('climb').filter(w => ATHL.test(w.id)).map(wCard).join('')}</div>
+  <details class="card kguide" style="margin:12px 16px 0"><summary><b>Klettertraining: Grundsätze</b></summary><ul class="small" style="margin:8px 0 0;padding-left:18px;line-height:1.45">${KGUIDE.map(t => `<li style="margin-bottom:6px">${esc(t)}</li>`).join('')}</ul></details>
   <div class="sec"><h2>Meine Workouts</h2><button class="link" onclick="A.newW()">+ Neu</button></div><div class="hscroll">${g('mine').map(wCard).join('')}<button class="wcard add" onclick="A.newW()"><div class="art-wrap">${I.plus}</div><b>Eigenes Workout</b><span>zusammenstellen</span></button></div>
   <div class="sec"><h2>Trainingsstile</h2></div>
   <div class="grid2">${g('style').map(w => `<button class="gcard" onclick="A.openW('${w.id}')">${wArt(w)}<div class="in"><b>${esc(w.name)}</b><span>${wMeta(w)}</span></div></button>`).join('')}</div>
@@ -272,7 +302,7 @@ V.exercise = s => {
   const hist = exHistory(s.ex); const range = s.range || 'max'; const ch = chainOf(s.ex);
   const metric = s.metric || (ex.weighted ? 'kg' : 'reps');
   return `${backBar(esc(ex.name))}<div class="scroll"><div class="pad">
-  <div class="media" style="height:340px">${exArt(ex, false, 'video')}</div>
+  <div class="media" style="height:340px">${exArt(ex, false, 'video')}</div>${seqHTML(ex)}
   <div class="card" style="margin:14px 0 0">${ex.weighted && curBW() ? `<div class="seg" style="margin-top:0">${[['kg', 'Gewicht'], ['bw', '% Körpergewicht'], ['reps', 'Wdh.']].map(([k, l]) => `<button class="${metric === k ? 'on' : ''}" onclick="A.setMetric('${k}')">${l}</button>`).join('')}</div>` : ''}
   <div class="legend"><i></i>${metric === 'kg' ? 'Gewicht (kg) im besten Satz' : metric === 'bw' ? `% Körpergewicht im besten Satz${loadType(ex.name) === 'plus' ? ' (Zusatz)' : ''}` : ex.timed ? 'Sekunden im besten Satz' : 'Wiederholungen im besten Satz'}</div>${chartSVG(hist, range, ex, metric)}
   <div class="seg" style="margin-bottom:0">${[['3m', '3 Monate'], ['1y', '1 Jahr'], ['max', 'Gesamt']].map(([k, l]) => `<button class="${range === k ? 'on' : ''}" onclick="A.setRange('${k}')">${l}</button>`).join('')}</div></div>
@@ -318,31 +348,38 @@ const GOALTXT = {
 function restTxt(s) { return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min` : `${s} s`; }
 function recHTML(ex) {
   const n = ex.name; const g = exGoal(n); const R = S.settings.rests || {}; let rows;
-  const climb = /Max Hangs|Minimum Edge|Zweifinger|Sloper|Block Lift/.test(n) ? ['Maximale Fingerkraft', '3–5 Sätze à ca. 10 s (bzw. 5 Wdh. beim Block)', 'Gewicht/Leiste so wählen, dass 2–3 s Reserve bleiben', '3 min'] :
-    /Repeaters|Intermittent|Density|7\/53/.test(n) ? ['Kraftausdauer der Finger', 'Sätze wie vorgegeben (Hängen/Pause im Intervall)', 'Letzter Satz knapp vor dem Abrutschen', '3 min zwischen den Sätzen'] :
+  const climb = /Max Hangs|Minimum Edge|Zweifinger|Sloper|Block Lift/.test(n) ? ['Maximale Fingerkraft', '3–5 Sätze à ca. 10 s (bzw. 5 Wdh. beim Block)', 'Gewicht/Leiste so wählen, dass 2–3 s Reserve bleiben', '2–3 min (Einsteiger mit Fußentlastung 2 min)'] :
+    /Langzeitausdauer/.test(n) ? ['Langzeitausdauer der Finger', '10 Sätze à 1 min (6 × 7 s/3 s), bis zu 3 Runden', 'Pump höchstens 3 von 10', '1 min zwischen den Sätzen, 10 min zwischen den Runden'] :
+    /Kurzzeitausdauer/.test(n) ? ['Kurzzeitausdauer der Finger', '6 Sätze à 6 × 7 s/3 s', 'In den letzten Sätzen darfst du scheitern', '3 min (Verhältnis 1 : 3)'] :
+    /7\/53/.test(n) ? ['Maximale Fingerkraft', '3 Sätze à 3 Hänge (7 s hängen, 53 s Pause)', 'Last, die du 10 s halten könntest', '3–5 min zwischen den Sätzen'] :
+    /Intermittent/.test(n) ? ['Kraftausdauer der Finger', '3–4 Sätze à 4 × 10 s/20 s', 'Letzter Hang schwer, aber machbar', '2 min zwischen den Sätzen'] :
+    /Density|Sehnen-Hangs/.test(n) ? ['Belastbarkeit von Sehnen und Bindegewebe', '3–5 lange Hänge à 20–45 s', 'Moderate Last, nicht bis zum Versagen', '2–5 min (je länger der Hang, desto länger die Pause)'] :
+    /Lange Max Hangs/.test(n) ? ['Fingerkraft und Muskelaufbau im Unterarm', '3–5 Hänge à ca. 20 s', 'Last, die du gerade 20 s hältst', '3–5 min'] :
+    /Repeaters/.test(n) ? ['Kraftausdauer der Finger', '4–6 Sätze à 6 × 7 s/3 s', 'Letzter Satz knapp vor dem Abrutschen', '3 min zwischen den Sätzen'] :
     /Campus|Limit-Bouldern|Board-Klettern|4x4/.test(n) ? ['Maximal- und Schnellkraft', 'Wenige, maximal explosive Versuche', 'Abbrechen, sobald die Bewegung langsamer wird', '3–5 min'] :
     /ARC/.test(n) ? ['Grundlagenausdauer', '2 × 15–20 min durchgehend leicht klettern', 'Leichter Pump erlaubt, nie dicke Unterarme', '5 min'] :
     /Abrahangs/.test(n) ? ['Fingerkraft mit niedriger Intensität', 'ca. 10 min, viele kurze leichte Hangs', 'Gewicht über Zug am Seilzug steuern, sehr locker', 'kurz zwischen den Hangs'] : null;
-  if (climb) rows = [['Ziel', climb[0]], ['Umfang', climb[1]], ['Intensität', climb[2]], ['Pause', climb[3]]];
+  if (/jede Minute/.test(n)) rows = [['Ziel', 'Zugkraft-Ausdauer im Minutentakt'], ['Umfang', '10 Runden: zu Beginn jeder Minute eine feste Zahl Klimmzüge'], ['Pause', 'Rest der Minute (bei 3 Wdh. ca. 50 s, bei 10 Wdh. ca. 30 s) – mit Zusatzgewicht oder über 10 Wdh. ' + restTxt(R.max || 180)], ['Steigern', 'Mehr Klimmzüge pro Runde; ab über 10 Wdh. oder mit Gewicht als normale Sätze mit 3 min Pause']];
+  else if (climb) { const nx = variant(n, 1), pv = variant(n, -1); rows = [['Ziel', climb[0]], ['Umfang', climb[1]], ['Intensität', climb[2]], ['Pause', climb[3]]]; if (ex.loadProg && (nx || pv)) rows.push(['Stufe', `${nx ? `Ab ca. +50 % Körpergewicht weiter zu „${nx}“` : ''}${nx && pv ? ' · ' : ''}${pv ? `zu schwer an der Untergrenze → „${pv}“` : ''}`]); }
   else {
     const T = GOALTXT[g]; const v = ex.timed ? T[2] : T[1];
     const capv = CAPS[g][ex.timed ? 1 : 0]; const nx = variant(n, 1);
     const weighted = ex.weighted || (ex.eq || []).some(e => /hantel|Kettlebell|Gewichtsweste/.test(e));
-    const prog = g === 'mob' ? 'Bewegungsumfang langsam vergrößern' : weighted ? 'Schaffst du alle Sätze mit der Zielvorgabe, erhöht die App das Gewicht' : nx ? `Ab ${capv}${ex.timed ? ' s' : ' Wdh.'} in allen Sätzen geht es weiter zu „${nx}“` : `Ab ${capv}${ex.timed ? ' s' : ' Wdh.'} in allen Sätzen: langsamer ausführen, Zusatzgewicht oder schwerere Variante`;
+    const prog = g === 'mob' ? 'Bewegungsumfang langsam vergrößern' : weighted ? `Alle Sätze geschafft: mehr Gewicht${nx ? ` – ab ca. ${loadType(n) === 'plus' ? '+50' : '40'} % Körpergewicht weiter zu „${nx}“` : ''}. Zu schwer: weniger Gewicht${variant(n, -1) ? `, an der Untergrenze oder beim 3. Mal zurück zu „${variant(n, -1)}“` : ''}` : nx ? `Ab ${capv}${ex.timed ? ' s' : ' Wdh.'} in allen Sätzen geht es weiter zu „${nx}“` : `Ab ${capv}${ex.timed ? ' s' : ' Wdh.'} in allen Sätzen: langsamer ausführen, Zusatzgewicht oder schwerere Variante`;
     const rest = g === 'max' ? (R.max || 180) : g === 'kraft' ? (R.kraft || 120) : g === 'std' ? (R.std || 90) : g === 'core' ? (R.core || 60) : (R.mob || 30);
-    rows = [['Ziel', T[0]], ['Umfang', v[0] + ' · ' + v[1]], ['Pause', restTxt(rest) + (g === 'kraft' && !ex.timed ? ' (bei ≤ 6 Wdh. ' + restTxt(R.max || 180) + ')' : '') + ' – ' + T[3]], ['Steigern', prog]];
+    rows = [['Ziel', T[0]], ['Umfang', v[0] + ' · ' + v[1]], ['Pause', restTxt(rest) + (g === 'kraft' && !ex.timed ? ' (bei ≤ 6 Wdh. ' + restTxt(R.max || 180) + ', über 10 Wdh. ' + restTxt(R.std || 90) + ')' : g === 'max' && !ex.timed && !MAXRE.test(n) ? ' (über 8 Wdh. ' + restTxt(R.kraft || 120) + ')' : '') + ' – ' + T[3]], ['Steigern', prog]];
   }
   return `<h3 class="t">Trainingsempfehlung</h3><div class="rec">${rows.map(r => `<div><span>${r[0]}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`;
 }
 function descHTML(ex) {
   if (!ex.steps) return `<h3 class="t">Ausführung</h3><ul class="cues">${ex.cues.map(c => `<li>${esc(c)}</li>`).join('')}</ul>${recHTML(ex)}`;
-  return `${ex.setup ? `<h3 class="t">Ausgangsposition</h3><p class="setup">${esc(ex.setup)}</p>` : ''}<h3 class="t">Bewegungsablauf</h3><ol class="steps">${ex.steps.map(c => `<li>${esc(c)}</li>`).join('')}</ol>${ex.tips && ex.tips.length ? `<h3 class="t">Darauf achten</h3><ul class="cues tips">${ex.tips.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}${recHTML(ex)}`;
+  return `${ex.vnote ? `<div class="varnote"><b>Diese Variante</b>${esc(ex.vnote)}</div>` : ''}${ex.setup ? `<h3 class="t">Ausgangsposition</h3><p class="setup">${esc(ex.setup)}</p>` : ''}<h3 class="t">Bewegungsablauf</h3><ol class="steps">${ex.steps.map(c => `<li>${esc(c)}</li>`).join('')}</ol>${ex.tips && ex.tips.length ? `<h3 class="t">Darauf achten</h3><ul class="cues tips">${ex.tips.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}${recHTML(ex)}`;
 }
 /* Übungs-Infos (aus Workout-Erstellung) */
 V.exinfo = s => {
   const ex = EX[s.ex]; if (!ex) return backBar('Unbekannt');
   return `<div class="topbar"><div class="grow ttl" style="text-align:left;padding-left:4px">${esc(ex.name)}</div><button class="iconbtn" aria-label="Schließen" onclick="A.pop()">${I.close}</button></div><div class="scroll" style="padding-bottom:${s.pick ? 110 : 30}px"><div class="pad">
-  <div class="media" style="height:340px">${exArt(ex, false, 'video')}</div>
+  <div class="media" style="height:340px">${exArt(ex, false, 'video')}</div>${seqHTML(ex)}
   <div class="chips" style="margin-top:12px"><span class="chip big">${ex.cat}</span>${ex.timed ? '<span class="chip big">Halten</span>' : ''}${ex.weighted ? '<span class="chip big">Mit Gewicht</span>' : ''}${ex.unilateral ? '<span class="chip big">Pro Seite</span>' : ''}</div>
   ${descHTML(ex)}
   <h3 class="t">Equipment</h3><div class="chips">${ex.eq.length ? ex.eq.map(e => `<span class="chip big">${e}</span>`).join('') : '<span class="small muted">Keins</span>'}</div>
@@ -395,7 +432,7 @@ V.builder = s => {
   const d = s.d;
   return `${backBar(s.id ? 'Workout bearbeiten' : 'Neues Workout', s.id ? `<button class="iconbtn" style="color:var(--bad)" onclick="A.delMine('${s.id}')">${I.trash}</button>` : '')}<div class="scroll"><div class="pad">
   <input class="field" placeholder="Name, z. B. Oberkörper Push" value="${esc(d.name)}" oninput="A.bName(this.value)">
-  <div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap"><span class="small">Dauer</span><input class="num-in" type="number" inputmode="numeric" value="${d.min}" onchange="A.bMin(this.value)"><span class="small">min</span><select class="field" style="height:36px;width:auto" onchange="A.bLvl(this.value)">${LEVELS.map(l => `<option ${l === d.level ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
+  <div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap"><span class="small">Dauer</span><input class="num-in" type="number" inputmode="numeric" value="${d.min}" onchange="A.bMin(this.value)"><span class="small">min</span><select class="field" style="height:36px;width:auto" onchange="A.bLevel(this.value)">${LEVELS.map(l => `<option ${l === d.level ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
   <div class="sec"><h2>Übungen</h2><span class="small muted">${d.ex.length}</span></div>
   ${d.ex.map((it, i) => { const ex = EX[it.ex] || {}; return `<div class="ex"><button class="th" onclick="A.exInfo(${q(it.ex)})">${exArt(ex)}</button><div class="bd"><button class="exname" onclick="A.exInfo(${q(it.ex)})"><b>${esc(it.ex)}</b> <span class="ib">${I.info}</span></button>
     <div style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap;font-size:12px">Sätze<input class="num-in" type="number" inputmode="numeric" value="${it.sets}" onchange="A.bSet(${i},'sets',this.value)">${ex.timed ? 'Sek.' : 'Wdh.'}<input class="num-in" type="number" inputmode="numeric" value="${it.max}" onchange="A.bSet(${i},'max',this.value)">–<input class="num-in" type="number" inputmode="numeric" value="${it.min}" onchange="A.bSet(${i},'min',this.value)">${ex.weighted || it.kg ? `kg<input class="num-in" type="number" inputmode="decimal" step="0.5" value="${it.kg}" onchange="A.bSet(${i},'kg',this.value)">` : ''}</div></div>
@@ -431,6 +468,9 @@ V.settings = () => `${backBar('Einstellungen')}<div class="scroll">
   <div class="sec"><h2>Daten</h2></div><div class="list">
   <button class="lrow" onclick="A.push({t:'backup'})"><span>Backup & Synchronisierung</span>${I.chev}</button>
   <button class="lrow" onclick="A.wipe()" style="color:var(--bad)"><span>Alle Daten löschen</span>${I.chev}</button></div>
+  <div class="sec"><h2>Installation prüfen</h2></div><div class="list">
+  <button class="lrow" onclick="A.check()"><div><div>Dateien auf dem Server prüfen</div><div class="small muted">Version ${(window.RF_CONFIG || {}).build || '–'} · zeigt fehlende oder veraltete Dateien</div></div>${I.chev}</button></div>
+  <div id="chk" class="pad small" style="white-space:pre-line"></div>
   <p class="small muted pad" style="margin-top:16px">Tipp: In Safari „Teilen → Zum Home-Bildschirm“ – dann läuft die App im Vollbild, offline und die Daten bleiben dauerhaft. Ist das iPhone stumm geschaltet, können die Töne fehlen.</p></div>`;
 
 /* Backup */
@@ -508,12 +548,12 @@ function sndInit() {
 }
 function initAudio() { // bei jeder Nutzer-Geste aufrufen: entsperrt die Wiedergabe für später
   sndInit();
-  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {} // mischt sich mit Musik (Spotify o. ä.), statt sie zu unterbrechen
   if (!sndUnlocked) Object.values(SND).forEach(a => { try { a.muted = true; const p = a.play(); if (p) p.then(() => { a.pause(); a.currentTime = 0; a.muted = false; sndUnlocked = true; }).catch(() => { a.muted = false; }); } catch (e) {} });
   try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state !== 'running') audio.resume(); } catch (e) {}
 }
-document.addEventListener('touchend', () => { if (!sndUnlocked) initAudio(); }, { passive: true });
-document.addEventListener('click', () => { if (!sndUnlocked) initAudio(); });
+try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {}
+// Ton wird erst beim Start eines Trainings aktiviert – das bloße Öffnen der App unterbricht keine andere Wiedergabe
 function tone(f, d, vol = .35, type = 'sine') {
   if (!audio) return;
   try { if (audio.state !== 'running') audio.resume(); const o = audio.createOscillator(), g = audio.createGain(); o.type = type; o.frequency.value = f; o.connect(g); g.connect(audio.destination); const t = audio.currentTime; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.start(t); o.stop(t + d + .03); } catch (e) {}
@@ -674,8 +714,9 @@ const ISO = /Curls|Seitheben|Raises|Extensions|Wadenheben|Shrugs|mit Band|Tib Ra
 function exGoal(n) {
   const ex = EX[n] || {};
   if (ex.cat === 'Mobility') return 'mob';
-  if (MAXRE.test(n) || (ex.eq || []).includes('Langhantel') || /mit Gewicht/.test(n)) return 'max';
+  if (MAXRE.test(n)) return 'max';
   if (ex.cat === 'Core') return 'core';
+  if (((ex.eq || []).includes('Langhantel') || /mit Gewicht/.test(n)) && !/Good Mornings|Jefferson|Carry/.test(n)) return 'max';
   if (ISO.test(n)) return 'std';
   return 'kraft';
 }
@@ -698,28 +739,41 @@ function learn(sess, w) {
     const lastKg = Math.max(...sets.map(x => x.kg || 0));
     const usedKg = sets[sets.length - 1].kg; if (usedKg != null && usedKg !== p.kg && (usedKg || ex.loadProg)) st.kg = usedKg;
     const inc = (ex.eq || []).includes('Langhantel') ? (ex.cat === 'Beine' ? 5 : 2.5) : ex.eq.includes('Gewichtsweste') || ex.loadProg ? 2.5 : 1;
-    const byLoad = st.kg !== 0 || ex.loadProg;
     const step = ex.timed ? 5 : 1; const cap = CAPS[exGoal(e.ex)][ex.timed ? 1 : 0];
+    const byLoad = st.kg !== 0 || ex.loadProg || (ex.weighted && st.max >= cap);
+    /* Stufenwechsel – gilt jetzt auch für Übungen mit Gewicht */
+    const swap = (nx, prog, msg) => { const ni = w.ex.indexOf(it); const ew = editable(w.id); ew.ex[ni] = { ...ew.ex[ni], ex: nx }; S.prog[pkey(w.id, nx)] = { ok: 0, fail: 0, ...prog }; changes.push(msg); delete S.prog[key]; };
+    const startIn = (nx, fromKg) => { const nex = EX[nx] || {}; const ncap = CAPS[exGoal(nx)][nex.timed ? 1 : 0]; const tm = nex.timed;
+      const nmax = tm ? (byLoad ? Math.min(ncap, Math.max(7, st.max)) : 10) : Math.max(3, Math.min(Math.round(ncap * .6), byLoad ? st.max : Math.round(st.max / 2)));
+      const pinc = loadType(nx) === 'plus' ? Math.max(2.5, inc) : inc; const nkg = !nex.weighted ? 0 : nex.unilateral && !ex.unilateral ? -Math.round((curBW() || 75) * .25 / 2.5) * 2.5 : nex.loadProg ? Math.round(fromKg / 2 / 2.5) * 2.5 : (fromKg > 0 ? Math.max(pinc, Math.round(fromKg / 2 / pinc) * pinc) : pinc);
+      return { kg: nkg, max: nmax, min: Math.max(1, nmax - (tm ? 3 : 2)) }; };
+    const bw = curBW(); const lt = loadType(e.ex);
+    const kgCap = bw ? bw * (lt === 'plus' ? .5 : .4) : (lt === 'plus' ? 35 : 30);
+    const floorKg = ex.loadProg ? -(bw ? Math.round(bw * .4) : 30) : 0;
     if (hitAll && feel !== 'hard') {
       st.ok++; st.fail = 0; const big = crushed || feel === 'easy';
-      if (byLoad) { const add = big ? inc * 2 : inc; changes.push({ t: `${e.ex}: ${fmtKg(st.kg)} → ${fmtKg(st.kg + add)} kg` }); st.kg += add; }
+      if (byLoad) {
+        const add = big ? inc * 2 : inc;
+        if (st.kg + add >= kgCap && variant(e.ex, 1)) { const nx = variant(e.ex, 1); swap(nx, startIn(nx, st.kg), { k: 'lv', t: `Neue Stufe: ${e.ex} (${fmtKg(st.kg)} kg geschafft) → ${nx}` }); return; }
+        changes.push({ t: `${e.ex}: ${fmtKg(st.kg)} → ${fmtKg(st.kg + add)} kg` }); st.kg += add;
+      }
       else {
         const add = big ? step * 2 : step;
-        if (st.max + add > cap && variant(e.ex, 1)) {
-          const nx = variant(e.ex, 1); const ni = w.ex.indexOf(it); const ew = editable(w.id); ew.ex[ni] = { ...ew.ex[ni], ex: nx };
-          const nmax = ex.timed ? 10 : Math.max(3, Math.round(st.max / 2)); S.prog[pkey(w.id, nx)] = { kg: 0, max: nmax, min: Math.max(1, nmax - (ex.timed ? 3 : 2)), ok: 0, fail: 0 };
-          changes.push({ k: 'lv', t: `Neue Stufe: ${e.ex} → ${nx}` }); delete S.prog[key]; return;
-        }
+        if (st.max + add > cap && variant(e.ex, 1)) { const nx = variant(e.ex, 1); swap(nx, startIn(nx, 0), { k: 'lv', t: `Neue Stufe: ${e.ex} → ${nx}` }); return; }
         changes.push({ t: `${e.ex}: ${reps(e.ex, st.max, st.min)} → ${reps(e.ex, st.max + add, st.min + add)}` }); st.max += add; st.min += add;
       }
     } else if (failed || (feel === 'hard' && !hitAll)) {
       st.fail++; st.ok = 0;
-      if (st.fail >= 2 && variant(e.ex, -1) && !byLoad) {
-        const pv = variant(e.ex, -1); const ni = w.ex.indexOf(it); const ew = editable(w.id); ew.ex[ni] = { ...ew.ex[ni], ex: pv };
-        S.prog[pkey(w.id, pv)] = { kg: 0, max: st.max + (ex.timed ? 5 : 2), min: st.min + (ex.timed ? 5 : 2), ok: 0, fail: 0 };
-        changes.push({ k: 'dn', t: `${e.ex} zweimal zu schwer → zurück zu ${pv}` }); delete S.prog[key]; return;
+      const pv = variant(e.ex, -1);
+      // Mit Gewicht: erst Last senken; ist die Untergrenze erreicht oder klappt es dreimal in Folge nicht → leichtere Stufe
+      if (pv && (!byLoad ? st.fail >= 2 : (st.fail >= 3 || (st.fail >= 2 && st.kg - inc <= floorKg)))) {
+        const pex = EX[pv] || {};
+        const prog = pex.weighted ? { kg: Math.max(pex.loadProg ? floorKg : 0, st.kg), max: st.max, min: st.min }
+          : { kg: 0, max: byLoad ? Math.max(st.max + 2, Math.round(CAPS[exGoal(pv)][pex.timed ? 1 : 0] * .7)) : st.max + (ex.timed ? 5 : 2), min: 0 };
+        if (!pex.weighted) prog.min = Math.max(1, prog.max - (pex.timed ? 5 : 2)); else if (byLoad) prog.min = st.min;
+        swap(pv, prog, { k: 'dn', t: `${e.ex} ${st.fail}× zu schwer → zurück zu ${pv}` }); return;
       }
-      if (byLoad) { const nk = Math.max(ex.loadProg ? -60 : 0, st.kg - inc); changes.push({ k: 'dn', t: `${e.ex}: ${fmtKg(st.kg)} → ${fmtKg(nk)} kg` }); st.kg = nk; }
+      if (byLoad) { const nk = Math.max(floorKg, st.kg - (st.fail >= 2 ? inc * 2 : inc)); changes.push({ k: 'dn', t: `${e.ex}: ${fmtKg(st.kg)} → ${fmtKg(nk)} kg` }); st.kg = nk; }
       else if (st.min > step) { changes.push({ k: 'dn', t: `${e.ex}: ${reps(e.ex, st.max, st.min)} → ${reps(e.ex, st.max - step, st.min - step)}` }); st.max -= step; st.min -= step; }
     } else st.ok = 0;
     S.prog[key] = st;
@@ -779,6 +833,20 @@ const A = window.A = {
   addBW() { inputDialog('Körpergewicht (kg)', curBW() ? fmtKg(curBW()) : '', 'num', v => { const kg = parseFloat(v.replace(',', '.')); if (kg > 25 && kg < 300) { const t = today(); S.bw = S.bw.filter(b => dkey(b.date) !== t); S.bw.push({ date: Date.now(), kg }); S.bw.sort((a, b) => a.date - b.date); save(); rerender(); toast('Gespeichert'); } else if (v) toast('Bitte ein Gewicht zwischen 25 und 300 kg eingeben'); }, 'Ein Eintrag pro Tag – ein neuer Wert für heute ersetzt den alten.'); },
   delBW(i) { S.bw.splice(i, 1); save(); rerender(); },
   toggleEq(e) { const i = S.equipment.indexOf(e); i < 0 ? S.equipment.push(e) : S.equipment.splice(i, 1); save(); rerender(); },
+  async check() {
+    const el = document.getElementById('chk'); if (!el) return; el.textContent = 'Prüfe …';
+    const C = window.RF_CONFIG || {}, want = C.build, out = [], bad = [];
+    const B = window.RF_BUILD || {};
+    ['data', 'desc', 'figure', 'anim', 'art', 'app'].forEach(k => { if (B[k] !== want) bad.push(k + '.js (Version ' + (B[k] || 'alt') + ')'); });
+    const get = async (u, kind) => { try { const r = await fetch(u + (u.includes('?') ? '&' : '?') + 'chk=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return null; return kind === 'json' ? r.json() : kind === 'text' ? r.text() : true; } catch (e) { return null; } };
+    const mi = await get((C.mediaDir || 'media/') + 'index.json', 'json');
+    if (!mi) bad.push('media/index.json fehlt → keine Fotos');
+    else { const imgs = mi.images || []; let miss = 0; const smp = imgs.filter((_, i) => i % Math.max(1, Math.floor(imgs.length / 12)) === 0);
+      for (const sl of smp) if (!(await get((C.mediaDir || 'media/') + sl + '.' + (C.imageExt || 'jpg')))) miss++;
+      out.push('Fotos: ' + imgs.length + ' gelistet' + (miss ? ', ' + miss + ' von ' + smp.length + ' Stichproben fehlen' : ', Stichprobe ok'));
+      if (miss) bad.push('Fotos im Ordner media/ fehlen teilweise'); }
+    el.innerHTML = (bad.length ? '<b style="color:var(--bad)">Probleme gefunden:</b>\n• ' + bad.map(esc).join('\n• ') + '\n\nLade den kompletten Inhalt des App-Ordners erneut hoch (alle Unterordner) und öffne die App danach neu.' : '<b style="color:var(--ok,#1a7f37)">Alles aktuell (Version ' + want + ').</b>') + '\n\n' + out.map(esc).join('\n');
+  },
   testSound() { initAudio(); const was = S.settings.sound; S.settings.sound = true; [3, 2, 1].forEach((k, i) => setTimeout(() => tick321(k), i * 1000)); setTimeout(() => { goTone(); S.settings.sound = was; }, 3000); },
   setMM(k) { S.settings.mm = k; window.RF_MMSTYLE = k; save(); rerender(); },
   tgl(k) { S.settings[k] = !S.settings[k]; save(); if (k === 'sound' && S.settings.sound) { initAudio(); tick321(); } rerender(); },
@@ -842,7 +910,7 @@ const A = window.A = {
   },
   bName(v) { stack[stack.length - 1].d.name = v; },
   bMin(v) { stack[stack.length - 1].d.min = Math.max(5, +v || 30); },
-  bLvl(v) { stack[stack.length - 1].d.level = v; },
+  bLevel(v) { stack[stack.length - 1].d.level = v; },
   bSet(i, k, v) { const it = stack[stack.length - 1].d.ex[i]; it[k] = Math.max(k === 'kg' ? 0 : 1, parseFloat(String(v).replace(',', '.')) || 0); if (k === 'max' && it.min > it.max) it.min = it.max; if (k === 'min' && it.min > it.max) it.max = it.min; rerender(); },
   bMove(i, d) { const a = stack[stack.length - 1].d.ex; if (i + d < 0) return; [a[i], a[i + d]] = [a[i + d], a[i]]; rerender(); },
   bDel(i) { stack[stack.length - 1].d.ex.splice(i, 1); rerender(); },
@@ -919,7 +987,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 /* ---------- Start ---------- */
 history.replaceState({}, ''); render();
 // Liste vorhandener Bilder/Videos laden (verhindert Anfragen nach fehlenden Dateien)
-try { const C = window.RF_CONFIG || {}; if (C.images || C.videos) fetch((C.mediaDir || 'media/') + 'index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => { if (!j) return; window.RF_MEDIA = Object.assign(window.RF_MEDIA || {}, { img: new Set(j.images || []), vid: new Set(j.videos || []) }); if (!P) rerender(); }).catch(() => {}); fetch((C.model3d || 'media3d/') + 'thumbs/index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => { if (!j) return; window.RF_MEDIA = Object.assign(window.RF_MEDIA || { img: new Set(), vid: new Set() }, { thumb: j.map ? j : null }); if (!P) rerender(); }).catch(() => {}); } catch (e) {}
+try { const C = window.RF_CONFIG || {}; if (C.images || C.videos) fetch((C.mediaDir || 'media/') + 'index.json?v=' + (C.mediaV || 0), { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => { if (!j) return; window.RF_MEDIA = Object.assign(window.RF_MEDIA || {}, { img: new Set(j.images || []), vid: new Set(j.videos || []), seq: new Set(j.seqs || []), steps: j.steps || {} }); if (!P) rerender(); }).catch(() => {}); } catch (e) {}
 try {
   const saved = JSON.parse(localStorage.getItem(PKEY) || 'null');
   if (saved && Date.now() - saved.start < 4 * 3600e3) dialog('Training fortsetzen?', `Du warst mitten in „${esc(saved.name)}“.`, [{ l: 'Fortsetzen', f: () => { P = saved; initAudio(); if (P.tEnd && P.tEnd < Date.now()) P.tEnd = Date.now() + 1000; stack.push({ t: 'player' }); render(); lockWake(); } }, { l: 'Verwerfen', c: 'sec2', f: () => localStorage.removeItem(PKEY) }]);

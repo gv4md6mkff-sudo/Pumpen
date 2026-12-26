@@ -1,3 +1,4 @@
+(window.RF_BUILD = window.RF_BUILD || {}).art = 79;
 /* RINGFORM – eigene Illustrationen (Platzhalter, bis eigene Fotos/Animationen im Ordner media/ liegen) */
 (function () {
 /* Posen als Gelenkpunkte: h=Kopf, n=Schulter/Nacken, p=Becken, aN/aF = Ellenbogen+Hand (nah/fern), lN/lF = Knie+Fuß */
@@ -113,19 +114,53 @@ function art(pose, opts = {}) {
 function exArt(ex, light = false, mode = 'thumb') {
   const C = window.RF_CONFIG || {}; const MI = window.RF_MEDIA;
   // Großansicht (Detail & Training): 3D-Animation; bis sie geladen ist, die gezeichnete Animation
-  if (mode === 'video' && C.anim3d !== false && ex && ex.name && window.RF_ANIM) return `<div class="rf3d" data-ex="${ex.name.replace(/"/g, '&quot;')}">${window.RF_ANIM.svg(ex, true)}</div>`;
+  const v = C.mediaV ? '?v=' + C.mediaV : '';
+  // Eigener Clip vorhanden: Clip statt 3D-Animation zeigen
+  if (mode === 'video' && C.videos && ex && ex.slug && MI && MI.vid && MI.vid.has(ex.slug)) return `<video class="clip" src="${C.mediaDir || 'media/'}${ex.slug}.${C.videoExt || 'mp4'}${v}" poster="${MI.img.has(ex.slug) ? (C.mediaDir || 'media/') + ex.slug + '.jpg' + v : ''}" autoplay muted loop playsinline preload="auto"></video>`;
+  // Bildfolgen liegen gesammelt in Sammelbildern (steps/sheetN.jpg); y = Zeile im Sammelbild
+  const sqImg = (Q, slug, d, v) => Q.s != null ? { y: Q.y || 0, img: `<image href="${d}steps/sheet${Q.s}.jpg${v}" width="${Q.sw}" height="${Q.sh}"/>` } : { y: 0, img: `<image href="${d}steps/${slug}.jpg${v}" width="${Q.n * (Q.w || 1000)}" height="${Q.h || 800}"/>` };
+  // Bildfolge vorhanden: Schritt-Animation (Einzelbilder weich überblendet)
+  const SQ = MI && MI.steps && ex && ex.slug && MI.steps[ex.slug];
+  if (mode === 'video' && SQ) { const d = C.mediaDir || 'media/'; let s = '';
+    // Eine Datei je Übung (Bildstreifen); jedes Feld wird per SVG-Ausschnitt gezeigt
+    const W = SQ.w || 1000, H = SQ.h || 800, G = sqImg(SQ, ex.slug, d, v);
+    for (let k = 0; k < SQ.n; k++) s += `<svg class="fr${k === 0 ? ' on' : ''}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet"><svg width="${W}" height="${H}" viewBox="${k * W} ${G.y} ${W} ${H}">${G.img}</svg></svg>`;
+    const L = (SQ.labels || []).map(x => String(x).replace(/"/g, '&quot;')).join('|');
+    return `<div class="stepani" data-labels="${L}">${s}<div class="lbl">1 · ${(SQ.labels || [''])[0] || ''}</div><div class="dots">${'<i class="on"></i>' + '<i></i>'.repeat(SQ.n - 1)}</div></div>`; }
+  // Vorschau einer Übung mit Bildfolge: mittleres Bild des Streifens
+  if (mode !== 'video' && SQ) { const d = C.mediaDir || 'media/', W = SQ.w || 1000, H = SQ.h || 800, k = Math.floor(SQ.n / 2);
+    return `<svg class="sqthumb" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" style="position:absolute;inset:0;width:100%;height:100%;background:#EFEFEF"><svg width="${W}" height="${H}" viewBox="${k * W} ${sqImg(SQ, ex.slug, d, v).y} ${W} ${H}">${sqImg(SQ, ex.slug, d, v).img}</svg></svg>`; }
   const hasImg = ex.slug && MI && C.images && MI.img.has(ex.slug);
   // Ohne Foto: gezeichneter Bewegungsablauf (groß animiert, klein als Standbild)
   const base = !hasImg && window.RF_ANIM && ex.name ? window.RF_ANIM.svg(ex, mode === 'video') : art(poseFor(ex), { bg: CATBG[ex.cat] || CATBG.hero });
   if (!ex.slug || !MI) return base;
-  // Ohne Foto: Standbild der 3D-Animation als Vorschau
-  if (!hasImg && C.thumbs3d !== false && MI.thumb && MI.thumb.map[ex.slug]) { const T = MI.thumb, [sh, i] = T.map[ex.slug]; const c = i % T.cols, r = Math.floor(i / T.cols);
-    return base + `<div class="t3d" style="background-image:url(${C.model3d || 'media3d/'}thumbs/s${sh}.jpg${C.mediaV ? '?v=' + C.mediaV : ''});background-size:${T.cols * 100}% ${T.rows * 100}%;background-position:${(c / (T.cols - 1) * 100).toFixed(3)}% ${(r / (T.rows - 1) * 100).toFixed(3)}%"></div>`; }
   const dir = C.mediaDir || 'media/';
   let s = base;
   if (C.images && MI.img.has(ex.slug)) s += `<img src="${dir}${ex.slug}.${C.imageExt || 'jpg'}${C.mediaV ? '?v=' + C.mediaV : ''}" loading="lazy" alt="" onerror="this.remove()">`;
   if (mode === 'video' && C.videos && MI.vid.has(ex.slug)) s += `<video src="${dir}${ex.slug}.${C.videoExt || 'mp4'}" autoplay muted loop playsinline preload="metadata" onerror="this.remove()"></video>`;
   return s;
+}
+
+/* Schritt-Animation: alle sichtbaren Bildfolgen gemeinsam weiterschalten (zügig: 0,25 s Überblendung, 0,9 s Halten) */
+(function () {
+  if (typeof document === 'undefined' || typeof setInterval === 'undefined') return;
+  setInterval(() => {
+    if (document.hidden) return;
+    document.querySelectorAll('.stepani').forEach(el => {
+      const imgs = el.querySelectorAll('.fr'), n = imgs.length; if (!n) return;
+      const i = ((+el.dataset.i || 0) + 1) % n; el.dataset.i = i;
+      imgs.forEach((im, k) => im.classList.toggle('on', k === i));
+      el.querySelectorAll('.dots i').forEach((d, k) => d.classList.toggle('on', k === i));
+      const L = (el.dataset.labels || '').split('|'); const lb = el.querySelector('.lbl'); if (lb) lb.textContent = L[i] ? (i + 1) + ' · ' + L[i] : '';
+    });
+  }, 1150);
+})();
+
+/* Bildfolge (Ablauf in Einzelbildern), falls vorhanden */
+function seqHTML(ex) {
+  const C = window.RF_CONFIG || {}, MI = window.RF_MEDIA;
+  if (!ex || !ex.slug || !MI || !MI.seq || !MI.seq.has(ex.slug)) return '';
+  return `<h3 class="t">Ablauf in Bildern</h3><div class="seqimg"><img src="${C.mediaDir || 'media/'}seq/${ex.slug}.jpg${C.mediaV ? '?v=' + C.mediaV : ''}" loading="lazy" alt="Bildfolge ${ex.name}"></div>`;
 }
 
 /* Equipment-Icons */
@@ -215,22 +250,5 @@ const I = {
   chev: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>',
   info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
 };
-window.RF_ART = { art, exArt, poseFor, eqIcon, muscleMap, I, CATBG };
-})();
-
-/* 3D-Animationen: Engine erst laden, wenn ein Video-Platz erscheint */
-(function () {
-  let loading = null;
-  const load = () => loading || (loading = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'rf3d.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }));
-  const gl = (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } })();
-  function scan() {
-    if (!gl) return;
-    const els = [...document.querySelectorAll('.rf3d:not([data-m])')];
-    const el = els[els.length - 1]; if (!el) return;
-    els.forEach(e => e.setAttribute('data-m', '1'));
-    const ex = window.RF_DATA && window.RF_DATA.EX[el.dataset.ex]; if (!ex) return;
-    load().then(() => window.RF3D && window.RF3D.mount(el, ex)).catch(e => console.warn('3D-Animation nicht geladen', e));
-  }
-  new MutationObserver(() => scan()).observe(document.documentElement, { childList: true, subtree: true });
-  document.addEventListener('DOMContentLoaded', scan);
+window.RF_ART = { art, exArt, seqHTML, poseFor, eqIcon, muscleMap, I, CATBG };
 })();

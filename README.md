@@ -15,7 +15,7 @@ Keine Server, keine Accounts: alle Daten liegen lokal im Browser (localStorage).
   - Ziele klar verfehlt → Ziel ↓, nach zwei Fehlversuchen leichtere Variante
 - **Körpergewicht**: Verlauf; bei Gewichtsübungen Anzeige „+X% BW“ (Zusatzgewicht bei Klimmzug/Dip/Liegestütz) bzw. „X% BW“ (freies Gewicht, z. B. Bankdrücken)
 - **Pausen nach Belastung** (in den Einstellungen änderbar, pro Übung über „…“ überschreibbar): Maximalkraft 3:00 min (Lever, Planche, Flag, Muscle Up, schwere Langhantel/Zusatzgewicht, ≤ 6 Wdh.) · Kraft 2:00 (≤ 10 Wdh.) · Muskelaufbau 1:30 · Core 1:00 · Mobility 0:30
-- **Aufwärmen passend zum Workout**: Puls hochfahren → Mobilisation der beanspruchten Bereiche (Schultern Zug/Druck, Handgelenke, Beine/Hüfte, Hüftstreckung, Rumpf) → 2 spezifische Übungen locker (leichtere Stufe der ersten Hauptübungen); Langhantelübungen bekommen zusätzlich automatische Aufwärmsätze; Maximalkraft-Skills (z. B. Front Lever) starten mit einer Vorübung der leichteren Stufe (z. B. Front Lever Gehockt lvl 2, 10 s). Einseitige Übungen laufen als getrennte Sätze links/rechts mit 20 s Seitenwechsel
+- **Aufwärmen passend zum Workout**: Puls hochfahren → Mobilisation der beanspruchten Bereiche (Schultern Zug/Druck, Handgelenke, Beine/Hüfte, Hüftstreckung, Rumpf) → 2 spezifische Übungen locker (leichtere Stufe der ersten Hauptübungen); Langhantelübungen bekommen zusätzlich automatische Aufwärmsätze; Maximalkraft-Skills (z. B. Front Lever) starten mit einer Vorübung der leichteren Stufe (z. B. Front Lever Gehockt – flacher Rücken, 10 s). Einseitige Übungen laufen als getrennte Sätze links/rechts mit 20 s Seitenwechsel
 - **Countdown-Töne**: 3 · 2 · 1 und Start-Ton vor jeder neuen Einheit (Aufwärmen, Halteübung, Pausenende). Die Töne laufen als Mediendateien und sind damit auch bei stummgeschaltetem iPhone hörbar; Test unter Einstellungen › „Töne testen“
 - **Fortschritt**: Statistiken, Aktivität der letzten 12 Wochen, Bestleistungen, kompletter Verlauf (jede Einheit mit allen Sätzen), Diagramm pro Übung (3 Monate / 1 Jahr / Max)
 - **Backup**: nach jedem Training automatisch als JSON-Datei anbieten (Teilen-Menü → „In Dateien sichern“), Laden per Dateiauswahl; optional vollautomatische Sicherung in einen privaten GitHub-Gist inkl. „Letzten Stand laden“
@@ -30,7 +30,7 @@ Keine Server, keine Accounts: alle Daten liegen lokal im Browser (localStorage).
 - Stil: schlichte Comic-Illustration, gleiche Figur, hellgrauer Hintergrund. `RINGFORM_Uebungen.xlsx` enthält den Stil-Prompt (Blatt „Copilot-Start“) und einen fertigen Prompt pro Übung, sortiert nach Priorität.
 - Weg 1: Bilder mit Microsoft Copilot erzeugen und als ZIP an Claude übergeben (Dateiname = Spalte „Bilddatei“).
 - Weg 2: `tools/generate_images.py` erzeugt per Gemini-API alle fehlenden Bilder; die Stilvorlage `stil-referenz.png` dazu in `referenz/` legen.
-- Vorhanden: Human Flag, Skin The Cat Gehockt, 90 90 lvl 1.
+- Vorhanden: Human Flag, Skin The Cat Gehockt, 90 90 – mit Händen.
 
 ## Eigene Animationen
 1. Pro Übung `media/<dateiname>.mp4` (Video) und optional `media/<dateiname>.jpg` (Vorschaubild) ablegen – Dateinamen stehen in `RINGFORM_Uebungen.xlsx` und in der App unter jeder Übung.
@@ -116,3 +116,9 @@ Sobald eine Übung ein Foto in `media/` hat, wird automatisch das Foto verwendet
 - Bodenschutz (`floorGuard`) für alle Übungen: Knie, Fuß und Zehen dringen nie in den Boden ein.
 - Neue Bewegungen: Pike-Liegestütz-Familie (`pikePush`: Boden, Füße erhöht, halber Handstand gestreckt/gehockt mit Box), Bankdrücken schräg (30°, Schrägbank) und Floor Press (Boden).
 - QA-Messung am geskinnten Mesh: `RF3D._int.measure(F)` (Rückenlinie, Abweichung, Luft Oberschenkel–Bauch, Hüft-/Kniewinkel).
+
+## Update auf GitHub Pages (ab v39)
+1. Immer den **kompletten** Inhalt des Ordners hochladen – inkl. `media/`, `media3d/` (mit `thumbs/`), `icons/` und allen `.js`-Dateien. Achtung: Der Web-Upload von GitHub nimmt max. 100 Dateien pro Vorgang – `media/` (141 Dateien) daher in zwei Schritten hochladen.
+2. 1–2 Minuten warten, App schließen und neu öffnen.
+3. In der App: Einstellungen › „Dateien auf dem Server prüfen“ – zeigt fehlende oder veraltete Dateien.
+4. Neues App-Icon: altes Home-Bildschirm-Symbol löschen und über Safari › Teilen › „Zum Home-Bildschirm“ neu hinzufügen (iOS übernimmt Icons sonst nicht).
