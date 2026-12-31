@@ -1,4 +1,4 @@
-(window.RF_BUILD = window.RF_BUILD || {}).figure = 82;
+(window.RF_BUILD = window.RF_BUILD || {}).figure = 83;
 /* RINGFORM – zentrale Figurenbibliothek
    Eine Person, feste Proportionen, wiederverwendbare Körperteile, Skelett mit Gelenkwinkeln (FK) und Bodenkontakt (IK).
    Koordinaten: Einheiten ≈ cm/2, y wächst nach unten, Boden der Referenzübungen bei y = 97. */

@@ -13,6 +13,6 @@ window.RF_CONFIG = {
   mediaDir: 'media/',
   videoExt: 'mp4',
   imageExt: 'jpg',
-  mediaV: 56,
-  build: 82,       // App-Version – wird in den Einstellungen gegen alle Dateien geprüft       // bei ausgetauschten Bildern erhöhen, damit Geräte nicht das alte Bild aus dem Cache zeigen
+  mediaV: 57,
+  build: 83,       // App-Version – wird in den Einstellungen gegen alle Dateien geprüft       // bei ausgetauschten Bildern erhöhen, damit Geräte nicht das alte Bild aus dem Cache zeigen
 };

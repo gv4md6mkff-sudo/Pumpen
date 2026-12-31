@@ -1,4 +1,4 @@
-(window.RF_BUILD = window.RF_BUILD || {}).art = 82;
+(window.RF_BUILD = window.RF_BUILD || {}).art = 83;
 /* RINGFORM – eigene Illustrationen (Platzhalter, bis eigene Fotos/Animationen im Ordner media/ liegen) */
 (function () {
 /* Posen als Gelenkpunkte: h=Kopf, n=Schulter/Nacken, p=Becken, aN/aF = Ellenbogen+Hand (nah/fern), lN/lF = Knie+Fuß */
@@ -161,7 +161,7 @@ function exArt(ex, light = false, mode = 'thumb') {
 
 /* Flüssige Bewegung: Einzelbilder aus media/anim/ abspielen.
    index.json → steps[slug].a = { f: Datei, o, l: Byte-Lage darin, w, h: Bildgröße, c: Spalten, k: Schritt je Einzelbild (positiv = Schlüsselbild), lp: Endlosschleife }
-   Anfang und Ende werden gehalten, dazwischen 90 ms je Bild. Ohne Schleife läuft die Folge vorwärts und wieder zurück. */
+   Anfang und Ende werden gehalten, dazwischen 90 ms je Bild; Schritte ohne Zwischenbilder stehen 750 ms. Ohne Schleife läuft die Folge vorwärts und wieder zurück. */
 window.RF_FLOW = (function () {
   const imgs = new Map(), live = new WeakMap(); const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion:reduce)').matches;
   const files = new Map();
@@ -175,9 +175,10 @@ window.RF_FLOW = (function () {
   // Abspielliste [Bild, Dauer ms, Schritt]
   function plan(a, n) {
     const K = a.k, N = K.length, step = K.map(Math.abs), key = K.map(v => v > 0), L = [], T = 90;
-    const dur = i => key[i] ? (i === 0 ? 900 : i === N - 1 && !a.lp ? 1300 : a.lp && n === 3 ? 500 : 180) : T;
+    const cut = i => (i > 0 && key[i - 1]) || (i < N - 1 && key[i + 1]);   // harter Schnitt zum Nachbarbild: länger zeigen
+    const dur = i => key[i] ? (i === 0 ? 900 : i === N - 1 && !a.lp ? 1300 : a.lp && n === 3 ? 500 : cut(i) ? 750 : 180) : T;
     for (let i = 0; i < N; i++) if (!calm || key[i]) L.push([i, calm ? 1400 : dur(i), step[i] - 1]);
-    if (!a.lp) for (let i = N - 2; i > 0; i--) if (!calm || key[i]) { let b = i; while (!key[b]) b--; L.push([i, calm ? 1400 : key[i] ? 120 : T, step[b] - 1]); }
+    if (!a.lp) for (let i = N - 2; i > 0; i--) if (!calm || key[i]) { let b = i; while (!key[b]) b--; L.push([i, calm ? 1400 : key[i] ? (cut(i) ? 750 : 120) : T, step[b] - 1]); }
     return L;
   }
   function tick() {
