@@ -1,4 +1,4 @@
-(window.RF_BUILD = window.RF_BUILD || {}).anim = 81;
+(window.RF_BUILD = window.RF_BUILD || {}).anim = 82;
 /* RINGFORM – gezeichnete Bewegungsanimationen (Stil „Bewegungsablauf“) für Übungen ohne Foto */
 (function () {
 /* ---------- Posen ----------

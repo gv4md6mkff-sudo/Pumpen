@@ -13,6 +13,7 @@ Keine Server, keine Accounts: alle Daten liegen lokal im Browser (localStorage).
   - Deutlich übertroffen oder „zu leicht“ → doppelter Schritt
   - Obergrenze erreicht → automatisch nächste Stufe der Progression (z. B. Front Lever Gewinkelt → Gespreizt)
   - Ziele klar verfehlt → Ziel ↓, nach zwei Fehlversuchen leichtere Variante
+- **Flüssige Bewegungen**: Alle Übungen laufen als Einzelbild-Folge (`media/anim/aN.webp`, je 6 Übungen als WebP hintereinander; Lage in `media/index.json` → `steps[…].a`). Anfang und Ende werden gehalten, dazwischen 90 ms je Bild, hart umgeschaltet; Ringe bleiben fix. „Zeitlupe“ läuft viermal langsamer. Die Zwischenbilder sind mit dem freien Modell FILM (Frame Interpolation for Large Motion) aus den Schlüsselbildern berechnet, misslungene automatisch ausgelassen. Fehlt eine Datei, zeigt die App die Schlüsselbilder aus `media/steps/`
 - **Einstufung** (kurzer Test pro Workout): wird beim ersten Training eines Workouts und nach über 4 Wochen Pause angeboten (abschaltbar in den Einstellungen), jederzeit über die Karte im Workout oder unter „Anpassen“. Pro Übung ein Testsatz statt aller Sätze – maximale Wiederholungen, maximale Haltezeit (Stoppuhr zählt hoch) bzw. Intervall-Hänge bis zum Versagen –, daher meist nur ein Drittel bis halb so lang wie das Workout.
   - Körpergewicht: Satz 1 knapp unter dem Testergebnis (bis 8 Wdh. genau das Ergebnis, darüber 1 Wdh. bzw. ~5–10 % weniger), jeder weitere Satz etwas weniger (Verhältnis der Vorlage, mindestens ~10 %) – die letzte Wiederholung soll in jedem Satz knapp klappen
   - Mit Last: Wiederholungen bleiben, das Gewicht wird umgerechnet (Wiederholungen nach Epley inkl. mitbewegtem Körpergewicht, Hänge über die Haltekurve nach Rohmert mit 2–3 s Reserve bei Max Hangs, Intervalle über die Hängezahl bzw. die Intensität des Protokolls: Langzeit 35 %, Kurzzeit 75 %); gerundet auf die Gewichtsstufe, im Zweifel leichter
@@ -96,7 +97,7 @@ lunge: M('R', FY, [['stand', 900, 600, '1 · Stand'], ['lungeDown', 1000, 700, '
 Pose-Felder: `root` Becken, `t` Rumpfneigung (0 = aufrecht), `h` Kopfneigung, Arme `{sh, el}` (Schulter-/Ellenbogenwinkel, 0 = hängend) oder `{to:[x,y]}` für feste Hände, Beine `{hip, knee, foot}` oder `{to:[x,y]}` für feste Füße (IK, `bend` wählt die Knierichtung).
 
 ## Update auf GitHub Pages (ab v39)
-1. Immer den **kompletten** Inhalt des Ordners hochladen – inkl. `media/`, `icons/` und allen `.js`-Dateien. Achtung: Der Web-Upload von GitHub nimmt max. 100 Dateien pro Vorgang – `media/` (141 Dateien) daher in zwei Schritten hochladen.
+1. Immer den **kompletten** Inhalt des Ordners hochladen – inkl. `media/` (mit `anim/` und `steps/`), `icons/` und allen `.js`-Dateien. Achtung: Der Web-Upload von GitHub nimmt max. 100 Dateien pro Vorgang – `media/` (141 Dateien) daher in zwei Schritten hochladen.
 2. 1–2 Minuten warten, App schließen und neu öffnen.
 3. In der App: Einstellungen › „Dateien auf dem Server prüfen“ – zeigt fehlende oder veraltete Dateien.
 4. Neues App-Icon: altes Home-Bildschirm-Symbol löschen und über Safari › Teilen › „Zum Home-Bildschirm“ neu hinzufügen (iOS übernimmt Icons sonst nicht).

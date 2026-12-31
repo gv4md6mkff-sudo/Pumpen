@@ -1,4 +1,4 @@
-(window.RF_BUILD = window.RF_BUILD || {}).app = 81;
+(window.RF_BUILD = window.RF_BUILD || {}).app = 82;
 /* RINGFORM – App-Logik */
 (function () {
 'use strict';
@@ -1355,7 +1355,11 @@ const A = window.A = {
     else { const imgs = mi.images || []; let miss = 0; const smp = imgs.filter((_, i) => i % Math.max(1, Math.floor(imgs.length / 12)) === 0);
       for (const sl of smp) if (!(await get((C.mediaDir || 'media/') + sl + '.' + (C.imageExt || 'jpg')))) miss++;
       out.push('Fotos: ' + imgs.length + ' gelistet' + (miss ? ', ' + miss + ' von ' + smp.length + ' Stichproben fehlen' : ', Stichprobe ok'));
-      if (miss) bad.push('Fotos im Ordner media/ fehlen teilweise'); }
+      if (miss) bad.push('Fotos im Ordner media/ fehlen teilweise');
+      const an = [...new Set(Object.values(mi.steps || {}).filter(x => x.a).map(x => x.a.f))]; let am = 0; const as = an.filter((_, i) => i % Math.max(1, Math.floor(an.length / 8)) === 0);
+      for (const f of as) if (!(await get((C.mediaDir || 'media/') + 'anim/a' + f + '.webp'))) am++;
+      out.push('Animationen: ' + Object.values(mi.steps || {}).filter(x => x.a).length + ' Übungen' + (am ? ', ' + am + ' von ' + as.length + ' Stichproben fehlen' : ', Stichprobe ok'));
+      if (am) bad.push('Ordner media/anim/ fehlt oder ist unvollständig'); }
     el.innerHTML = (bad.length ? '<b style="color:var(--bad)">Probleme gefunden:</b>\n• ' + bad.map(esc).join('\n• ') + '\n\nLade den kompletten Inhalt des App-Ordners erneut hoch (alle Unterordner) und öffne die App danach neu.' : '<b style="color:var(--ok,#1a7f37)">Alles aktuell (Version ' + want + ').</b>') + '\n\n' + out.map(esc).join('\n');
   },
   testSound() { initAudio(); const was = S.settings.sound; S.settings.sound = true; [3, 2, 1].forEach((k, i) => setTimeout(() => tick321(k), i * 1000)); setTimeout(() => { goTone(); S.settings.sound = was; }, 3000); },

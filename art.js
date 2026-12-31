@@ -1,4 +1,4 @@
-(window.RF_BUILD = window.RF_BUILD || {}).art = 81;
+(window.RF_BUILD = window.RF_BUILD || {}).art = 82;
 /* RINGFORM – eigene Illustrationen (Platzhalter, bis eigene Fotos/Animationen im Ordner media/ liegen) */
 (function () {
 /* Posen als Gelenkpunkte: h=Kopf, n=Schulter/Nacken, p=Becken, aN/aF = Ellenbogen+Hand (nah/fern), lN/lF = Knie+Fuß */
@@ -111,16 +111,19 @@ function art(pose, opts = {}) {
 <filter id="${id}b" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="1.4"/></filter></defs>
 <rect width="100%" height="100%" fill="${bg}"/><svg width="100%" height="100%" viewBox="${vb}" preserveAspectRatio="xMidYMid meet" style="overflow:visible" opacity="${opts.op || 1}">${scene(p, id)}${figure(p)}${extras(p)}</svg><rect width="100%" height="100%" fill="url(#${id}l)"/></svg>`;
 }
+let flowSlow = false; const flowBad = new Set();
 function exArt(ex, light = false, mode = 'thumb') {
   const C = window.RF_CONFIG || {}; const MI = window.RF_MEDIA;
   // Großansicht (Detail & Training): 3D-Animation; bis sie geladen ist, die gezeichnete Animation
   const v = C.mediaV ? '?v=' + C.mediaV : '';
-  // Eigener Clip vorhanden: Clip statt 3D-Animation zeigen
-  if (mode === 'video' && C.videos && ex && ex.slug && MI && MI.vid && MI.vid.has(ex.slug)) return `<video class="clip" src="${C.mediaDir || 'media/'}${ex.slug}.${C.videoExt || 'mp4'}${v}" poster="${MI.img.has(ex.slug) ? (C.mediaDir || 'media/') + ex.slug + '.jpg' + v : ''}" autoplay muted loop playsinline preload="auto"></video>`;
+  // Eigener Clip nur, wenn es keine Einzelbild-Animation gibt
+  if (mode === 'video' && C.videos && ex && ex.slug && MI && MI.vid && MI.vid.has(ex.slug) && !(MI.steps && MI.steps[ex.slug] && MI.steps[ex.slug].a)) return `<video class="clip" src="${C.mediaDir || 'media/'}${ex.slug}.${C.videoExt || 'mp4'}${v}" poster="${MI.img.has(ex.slug) ? (C.mediaDir || 'media/') + ex.slug + '.jpg' + v : ''}" autoplay muted loop playsinline preload="auto"></video>`;
   // Bildfolgen liegen gesammelt in Sammelbildern (steps/sheetN.jpg); y = Zeile im Sammelbild
   const sqImg = (Q, slug, d, v) => Q.s != null ? { y: Q.y || 0, img: `<image href="${d}steps/sheet${Q.s}.jpg${v}" width="${Q.sw}" height="${Q.sh}"/>` } : { y: 0, img: `<image href="${d}steps/${slug}.jpg${v}" width="${Q.n * (Q.w || 1000)}" height="${Q.h || 800}"/>` };
   // Bildfolge vorhanden: Schritt-Animation (Einzelbilder weich überblendet)
   const SQ = MI && MI.steps && ex && ex.slug && MI.steps[ex.slug];
+  // Flüssige Bewegung: viele Einzelbilder, hart umgeschaltet (kein Überblenden, Geräte bleiben fix)
+  if (mode === 'video' && SQ && SQ.a && !flowBad.has(ex.slug)) return `<div class="flow" data-s="${ex.slug}"><canvas width="${SQ.a.w}" height="${SQ.a.h}"></canvas><div class="lbl">1 · ${(SQ.labels || [''])[0] || ''}</div><div class="dots">${'<i class="on"></i>' + '<i></i>'.repeat(SQ.n - 1)}</div><button class="slow${flowSlow ? ' on' : ''}" onclick="event.stopPropagation();RF_FLOW.slow()">Zeitlupe</button></div>`;
   if (mode === 'video' && SQ) { const d = C.mediaDir || 'media/'; let s = '';
     // Eine Datei je Übung (Bildstreifen); jedes Feld wird per SVG-Ausschnitt gezeigt
     const W = SQ.w || 1000, H = SQ.h || 800, G = sqImg(SQ, ex.slug, d, v);
@@ -154,6 +157,43 @@ function exArt(ex, light = false, mode = 'thumb') {
       const L = (el.dataset.labels || '').split('|'); const lb = el.querySelector('.lbl'); if (lb) lb.textContent = L[i] ? (i + 1) + ' · ' + L[i] : '';
     });
   }, 1150);
+})();
+
+/* Flüssige Bewegung: Einzelbilder aus media/anim/ abspielen.
+   index.json → steps[slug].a = { f: Datei, o, l: Byte-Lage darin, w, h: Bildgröße, c: Spalten, k: Schritt je Einzelbild (positiv = Schlüsselbild), lp: Endlosschleife }
+   Anfang und Ende werden gehalten, dazwischen 90 ms je Bild. Ohne Schleife läuft die Folge vorwärts und wieder zurück. */
+window.RF_FLOW = (function () {
+  const imgs = new Map(), live = new WeakMap(); const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const files = new Map();
+  // Datei holen (mehrere WebP-Bilder hintereinander) und nur das Bild dieser Übung dekodieren
+  function load(src, a) {
+    const key = src + '#' + a.o; let o = imgs.get(key); if (o) return o;
+    o = { im: new Image(), ok: false, bad: false }; imgs.set(key, o); if (imgs.size > 5) { const [k0, v0] = imgs.entries().next().value; imgs.delete(k0); if (v0.url) URL.revokeObjectURL(v0.url); }
+    let f = files.get(src); if (!f) { f = fetch(src).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }); files.set(src, f); f.catch(() => files.delete(src)); if (files.size > 4) files.delete(files.keys().next().value); }
+    f.then(b => { o.im.onload = () => { o.ok = true; }; o.im.onerror = () => { o.bad = true; }; o.url = URL.createObjectURL(new Blob([b.slice(a.o, a.o + a.l)], { type: 'image/webp' })); o.im.src = o.url; }).catch(() => { o.bad = true; }); return o;
+  }
+  // Abspielliste [Bild, Dauer ms, Schritt]
+  function plan(a, n) {
+    const K = a.k, N = K.length, step = K.map(Math.abs), key = K.map(v => v > 0), L = [], T = 90;
+    const dur = i => key[i] ? (i === 0 ? 900 : i === N - 1 && !a.lp ? 1300 : a.lp && n === 3 ? 500 : 180) : T;
+    for (let i = 0; i < N; i++) if (!calm || key[i]) L.push([i, calm ? 1400 : dur(i), step[i] - 1]);
+    if (!a.lp) for (let i = N - 2; i > 0; i--) if (!calm || key[i]) { let b = i; while (!key[b]) b--; L.push([i, calm ? 1400 : key[i] ? 120 : T, step[b] - 1]); }
+    return L;
+  }
+  function tick() {
+    if (document.hidden) return; const now = performance.now(); const C = window.RF_CONFIG || {}, MI = window.RF_MEDIA; if (!MI || !MI.steps) return;
+    for (const el of document.getElementsByClassName('flow')) {
+      let st = live.get(el);
+      if (!st) { const SQ = MI.steps[el.dataset.s]; if (!SQ || !SQ.a) continue; st = { a: SQ.a, lab: SQ.labels || [], pl: plan(SQ.a, SQ.n), i: -1, at: 0, ln: -1, o: load((C.mediaDir || 'media/') + 'anim/a' + SQ.a.f + '.webp' + (C.mediaV ? '?v=' + C.mediaV : ''), SQ.a) }; live.set(el, st); }
+      if (st.o.bad) { flowBad.add(el.dataset.s); const h = document.createElement('div'); h.innerHTML = exArt({ slug: el.dataset.s, name: '' }, false, 'video'); if (h.firstChild) el.replaceWith(h.firstChild); return; }
+      if (!st.o.ok || now < st.at) continue;
+      st.i = (st.i + 1) % st.pl.length; const [f, d, l] = st.pl[st.i], a = st.a; st.at = (now - st.at < 60 ? st.at : now) + d * (flowSlow ? 4 : 1);
+      const cv = el.firstChild, g = cv.getContext('2d'); g.drawImage(st.o.im, (f % a.c) * a.w, Math.floor(f / a.c) * a.h, a.w, a.h, 0, 0, a.w, a.h);
+      if (l !== st.ln) { st.ln = l; const b = el.querySelector('.lbl'); if (b) b.textContent = st.lab[l] ? (l + 1) + ' · ' + st.lab[l] : ''; el.querySelectorAll('.dots i').forEach((x, k) => x.classList.toggle('on', k === l)); }
+    }
+  }
+  if (typeof document !== 'undefined' && typeof setInterval !== 'undefined') setInterval(tick, 30);
+  return { slow() { flowSlow = !flowSlow; document.querySelectorAll('.flow .slow').forEach(b => b.classList.toggle('on', flowSlow)); } };
 })();
 
 /* Bildfolge (Ablauf in Einzelbildern), falls vorhanden */

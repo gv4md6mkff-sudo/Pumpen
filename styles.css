@@ -307,3 +307,11 @@ button.kgnum{background:none;border:0;padding:0 2px;font:inherit;color:inherit;f
 .btn:disabled{opacity:.45}
 .chg i.st,.chg i.sh{background:var(--pri-l);color:var(--pri)}
 .chg i.hu{background:#FEF3C7;color:#92400E}
+/* Flüssige Einzelbild-Animation */
+.flow{position:absolute;inset:0;background:#EFEFEF}
+.flow canvas{position:absolute;left:0;top:0;width:100%;height:calc(100% - 22px);object-fit:contain}
+.flow .lbl{position:absolute;left:10px;top:10px;max-width:calc(100% - 20px);background:#ffffffe6;border-radius:8px;padding:4px 9px;font-weight:600;font-size:13px;color:#1c1d22}
+.flow .dots{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;gap:6px;pointer-events:none}
+.flow .dots i{width:7px;height:7px;border-radius:50%;background:#c9cad1}.flow .dots i.on{background:var(--pri)}
+.flow .slow{position:absolute;right:8px;bottom:6px;min-height:32px;padding:4px 11px;border-radius:10px;font-size:12px;font-weight:600;background:#ffffffe6;color:#5a5c66}
+.flow .slow.on{background:var(--pri);color:#fff}
