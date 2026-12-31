@@ -1,4 +1,4 @@
-(window.RF_BUILD = window.RF_BUILD || {}).art = 79;
+(window.RF_BUILD = window.RF_BUILD || {}).art = 81;
 /* RINGFORM – eigene Illustrationen (Platzhalter, bis eigene Fotos/Animationen im Ordner media/ liegen) */
 (function () {
 /* Posen als Gelenkpunkte: h=Kopf, n=Schulter/Nacken, p=Becken, aN/aF = Ellenbogen+Hand (nah/fern), lN/lF = Knie+Fuß */

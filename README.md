@@ -13,6 +13,16 @@ Keine Server, keine Accounts: alle Daten liegen lokal im Browser (localStorage).
   - Deutlich übertroffen oder „zu leicht“ → doppelter Schritt
   - Obergrenze erreicht → automatisch nächste Stufe der Progression (z. B. Front Lever Gewinkelt → Gespreizt)
   - Ziele klar verfehlt → Ziel ↓, nach zwei Fehlversuchen leichtere Variante
+- **Einstufung** (kurzer Test pro Workout): wird beim ersten Training eines Workouts und nach über 4 Wochen Pause angeboten (abschaltbar in den Einstellungen), jederzeit über die Karte im Workout oder unter „Anpassen“. Pro Übung ein Testsatz statt aller Sätze – maximale Wiederholungen, maximale Haltezeit (Stoppuhr zählt hoch) bzw. Intervall-Hänge bis zum Versagen –, daher meist nur ein Drittel bis halb so lang wie das Workout.
+  - Körpergewicht: Satz 1 knapp unter dem Testergebnis (bis 8 Wdh. genau das Ergebnis, darüber 1 Wdh. bzw. ~5–10 % weniger), jeder weitere Satz etwas weniger (Verhältnis der Vorlage, mindestens ~10 %) – die letzte Wiederholung soll in jedem Satz knapp klappen
+  - Mit Last: Wiederholungen bleiben, das Gewicht wird umgerechnet (Wiederholungen nach Epley inkl. mitbewegtem Körpergewicht, Hänge über die Haltekurve nach Rohmert mit 2–3 s Reserve bei Max Hangs, Intervalle über die Hängezahl bzw. die Intensität des Protokolls: Langzeit 35 %, Kurzzeit 75 %); gerundet auf die Gewichtsstufe, im Zweifel leichter
+  - Deutlich zu leicht oder zu schwer → kurzer Test der nächsten bzw. leichteren Stufe; Ergebnis weit weg vom Ziel → Kontrolltest mit dem berechneten Gewicht (höchstens 3 Versuche pro Übung)
+  - Nicht getestet (bleiben wie bisher): Mobility, Dehnen, Bouldern/Board/Campus, Koordinations- und Präventionsübungen
+  - Am Ende eine Übersicht alt → neu, erst mit „Übernehmen“ werden die Vorgaben geändert; die Tests stehen im Verlauf
+- **Folgesätze live** (abschaltbar): Nach jedem eingetragenen Satz werden die nächsten Ziele aus dem echten Ergebnis berechnet (Abstufung der Vorlage, mindestens ~10 % weniger). Unter 70 % des Ziels sinkt bei Übungen mit Last das Gewicht statt der Wiederholungen. Die Lernlogik misst weiter an der ursprünglichen Vorgabe (`t0`)
+- **Fortschritt pro Übung**: Steigerungen, Rückschritte und Einstufungen gelten auch für dieselbe Übung in anderen Workouts; bei anderer Wiederholungszahl wird die Last umgerechnet. Ein Stufenwechsel tauscht die Übung nur im trainierten Workout
+- **Stillstand**: 3 Einheiten in Folge ohne neuen Bestwert → ~10–15 % zurück und neu aufbauen; passiert es innerhalb von 12 Wochen erneut → anderer Wiederholungsbereich (mit Last) bzw. ein Satz mehr
+- **Beschwerden**: Körperstelle und Stärke melden (im Training über „Zwickt etwas?“ oder in den Einstellungen). Leicht: stark belastende Übungen leichter · Deutlich: ersetzt oder weggelassen, übrige leichter · Stark: alles Belastende ersetzt oder weggelassen. Zählt nicht als Misserfolg, Vorgaben bleiben. Beim Start wird einmal täglich nachgefragt; danach optional 1 Woche leichter Wiedereinstieg. Zuordnung Übung → Körperstelle: `STR`/`strain()` in `app.js` (grobe Einteilung, keine Diagnose)
 - **Körpergewicht**: Verlauf; bei Gewichtsübungen Anzeige „+X% BW“ (Zusatzgewicht bei Klimmzug/Dip/Liegestütz) bzw. „X% BW“ (freies Gewicht, z. B. Bankdrücken)
 - **Pausen nach Belastung** (in den Einstellungen änderbar, pro Übung über „…“ überschreibbar): Maximalkraft 3:00 min (Lever, Planche, Flag, Muscle Up, schwere Langhantel/Zusatzgewicht, ≤ 6 Wdh.) · Kraft 2:00 (≤ 10 Wdh.) · Muskelaufbau 1:30 · Core 1:00 · Mobility 0:30
 - **Aufwärmen passend zum Workout**: Puls hochfahren → Mobilisation der beanspruchten Bereiche (Schultern Zug/Druck, Handgelenke, Beine/Hüfte, Hüftstreckung, Rumpf) → 2 spezifische Übungen locker (leichtere Stufe der ersten Hauptübungen); Langhantelübungen bekommen zusätzlich automatische Aufwärmsätze; Maximalkraft-Skills (z. B. Front Lever) starten mit einer Vorübung der leichteren Stufe (z. B. Front Lever Gehockt – flacher Rücken, 10 s). Einseitige Übungen laufen als getrennte Sätze links/rechts mit 20 s Seitenwechsel
@@ -85,40 +95,8 @@ lunge: M('R', FY, [['stand', 900, 600, '1 · Stand'], ['lungeDown', 1000, 700, '
 ```
 Pose-Felder: `root` Becken, `t` Rumpfneigung (0 = aufrecht), `h` Kopfneigung, Arme `{sh, el}` (Schulter-/Ellenbogenwinkel, 0 = hängend) oder `{to:[x,y]}` für feste Hände, Beine `{hip, knee, foot}` oder `{to:[x,y]}` für feste Füße (IK, `bend` wählt die Knierichtung).
 
-## 3D-Animationen (Detailansicht & Training)
-
-Im großen Bildbereich (Übungsdetail und Training) zeigt die App eine 3D-Figur im Comic-Stil. Vorschaubilder in Listen bleiben die Fotos.
-
-- `rf3d.js` – 3D-Engine (three.js gebündelt), wird erst geladen, wenn eine Übung groß angezeigt wird.
-- `media3d/` – Figur (Quaternius Universal Base Characters, CC0) und Texturen.
-- Bewegungen: Für jede Übung nutzt die Engine den Ablauf aus `anim.js` (`seqFor` + Posen `P`) und überträgt ihn auf das 3D-Skelett (Hände/Füße bleiben per IK am Boden bzw. an Ringen/Stange).
-  Kniebeuge, Liegestütz, Klimmzug (auch mit Zusatzgewicht), Front Lever und Back Lever sind handgemacht.
-- Neue Übung: In `anim.js` in `seqFor` einen Ablauf zuordnen – die 3D-Ansicht folgt automatisch.
-- Ausschalten: in `config.js` `anim3d: false` (dann wieder die gezeichnete Animation).
-- Quellcode der Engine: `tools/rf3d-src/` (Build: `npm i three@0.170.0 esbuild`, dann `npx esbuild tools/rf3d-src/src.js --bundle --minify --format=iife --outfile=rf3d.js`).
-
-### Vorschaubilder ohne Foto
-Übungen ohne Foto zeigen in Listen ein Standbild der 3D-Animation (Sammelbilder `media3d/thumbs/s*.jpg`).
-Nach neuen Übungen oder geänderten Bewegungen: `python tools/make_3d_thumbs.py`, danach in `config.js` `mediaV` erhöhen.
-Sobald eine Übung ein Foto in `media/` hat, wird automatisch das Foto verwendet.
-
-### Korrektur-Stand (Prüfstand-Runde 2)
-- Wirbelsäule als gekoppelte Kette (`spineCurve`): Krümmung auf spine_01–03 + Hals verteilt, je Segment begrenzt; `alignLine` richtet danach die Rumpflinie Becken→Schulter exakt aus (Front/Back Lever, Planche).
-- Beinstufen parametrisch (`STAGE`, `PL_STAGE`, `stageDirs`): Hüftbeugung, Kniebeugung, Abspreizen – gemeinsam für Front Lever, Back Lever und Planche.
-- Bankdrücken: Bahn Schulter → unteres Brustbein, Ellbogen ~53° unten.
-- Weiche Schatten (VSM 2048, Schattenkamera folgt dem Motiv, bei Wandgeräten Licht von vorne).
-- Verdeckende Geräte (`addOcc`): Wand/Board/Hantelscheiben werden automatisch transparent; manuell über `RF3D.setGhost(true|false|null)`.
-- Campus: Zug → Greifen → Fangen, Fingerkuppen auf der Sprossen-Oberkante.
-- Hollow Body (`HOLLOW`): Becken-Rückkippung (`pelvicTilt`) + Korrektur-Morph `backFillMorph` (Lendenmulde gefüllt) in Planche und Hebeln; Tuck Hebel 118°/124°, Planche 126°/132°; `limitHipFlex` begrenzt die Hüftbeugung auch in Übergängen.
-- Griff-System: `seatHands` (Hand exakt auf Stange/Holm/Hantel, Knöchelachse ausgerichtet, Körper rückt nach), `wrapFingers` (jeder Finger um den Radius, Daumen von der Gegenseite, Ergebnis zwischengespeichert), Ringe/Hanteln folgen dem Griffzentrum; QA über `RF3D._int.gripCheck(F, 'pull'|'bench'|'dips'|'ring')`.
-- Gewichtscheibe am Gürtel: kritisch gedämpfte Kettenrichtung (`PEND`), weicht den Oberschenkeln stetig aus.
-- Gerader Rücken als Standard (`BACK_FILL_STD`, Ausnahmen über `SPINE_FREE`): wie im Tuck, Rumpfvorlage aus der Hüfte.
-- Bodenschutz (`floorGuard`) für alle Übungen: Knie, Fuß und Zehen dringen nie in den Boden ein.
-- Neue Bewegungen: Pike-Liegestütz-Familie (`pikePush`: Boden, Füße erhöht, halber Handstand gestreckt/gehockt mit Box), Bankdrücken schräg (30°, Schrägbank) und Floor Press (Boden).
-- QA-Messung am geskinnten Mesh: `RF3D._int.measure(F)` (Rückenlinie, Abweichung, Luft Oberschenkel–Bauch, Hüft-/Kniewinkel).
-
 ## Update auf GitHub Pages (ab v39)
-1. Immer den **kompletten** Inhalt des Ordners hochladen – inkl. `media/`, `media3d/` (mit `thumbs/`), `icons/` und allen `.js`-Dateien. Achtung: Der Web-Upload von GitHub nimmt max. 100 Dateien pro Vorgang – `media/` (141 Dateien) daher in zwei Schritten hochladen.
+1. Immer den **kompletten** Inhalt des Ordners hochladen – inkl. `media/`, `icons/` und allen `.js`-Dateien. Achtung: Der Web-Upload von GitHub nimmt max. 100 Dateien pro Vorgang – `media/` (141 Dateien) daher in zwei Schritten hochladen.
 2. 1–2 Minuten warten, App schließen und neu öffnen.
 3. In der App: Einstellungen › „Dateien auf dem Server prüfen“ – zeigt fehlende oder veraltete Dateien.
 4. Neues App-Icon: altes Home-Bildschirm-Symbol löschen und über Safari › Teilen › „Zum Home-Bildschirm“ neu hinzufügen (iOS übernimmt Icons sonst nicht).

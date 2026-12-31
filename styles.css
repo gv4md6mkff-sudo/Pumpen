@@ -274,3 +274,36 @@ button.kgnum{background:none;border:0;padding:0 2px;font:inherit;color:inherit;f
 .kguide summary::-webkit-details-marker{display:none}
 .kguide summary::after{content:'›';transform:rotate(90deg);opacity:.6;font-size:18px}
 .kguide[open] summary::after{transform:rotate(-90deg)}
+/* Einstufung */
+.acard{display:flex;align-items:center;gap:12px;width:calc(100% - 36px);margin:14px 18px 0;padding:12px 14px;border-radius:var(--r);background:var(--sf);box-shadow:0 1px 2px #0e122010;text-align:left;color:var(--ink)}
+.acard.rec{background:var(--pri-l);box-shadow:inset 0 0 0 1.5px var(--pri)}
+.acard .aic{width:38px;height:38px;border-radius:12px;background:var(--pri-l);color:var(--pri);display:grid;place-items:center;flex:none}
+.acard.rec .aic{background:var(--pri);color:#fff}
+.acard .aic svg{width:20px;height:20px}
+.acard b{display:block;font-size:15px;font-weight:600}
+.acard .s{display:block;font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.35}
+.acard>svg{width:18px;height:18px;color:var(--muted);flex:none}
+.arow{padding:10px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.45}
+.arow:first-child{border-top:0}
+.arow b{font-weight:600}
+.arow .nv{color:var(--pri);font-weight:600}
+.chg i.eq{background:var(--sf2);color:var(--muted)}
+.how{font-size:13px;color:var(--muted);text-align:center;margin:8px auto 0;max-width:340px;line-height:1.4}
+.stepper button.v{text-decoration:none}
+.acard .grow{flex:1;min-width:0}
+/* Live-Anpassung, Beschwerden */
+.live{font-size:13.5px;color:var(--ink);background:var(--pri-l);border-radius:12px;padding:9px 12px;margin:10px 0 0;width:100%;text-align:center;line-height:1.4}
+.live b{color:var(--pri);font-weight:600}
+.plinks{display:flex;gap:22px;justify-content:center;margin-top:8px}
+.plinks button{font-size:13px;color:var(--pri);padding:8px 4px}
+.phint{font-size:12.5px;color:#B45309;margin-top:6px;line-height:1.35}
+.chip.pn{background:#FEF3C7;color:#92400E}
+.acard.pain .aic{background:#FEF3C7;color:#92400E}
+.sevs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sevs button{background:var(--sf);border:1.5px solid var(--line);border-radius:14px;padding:11px 6px;text-align:center}
+.sevs button.on{border-color:var(--pri);background:var(--pri-l)}
+.sevs b{display:block;font-size:14px;font-weight:600}
+.sevs span{display:block;font-size:11.5px;color:var(--muted);margin-top:3px;line-height:1.3}
+.btn:disabled{opacity:.45}
+.chg i.st,.chg i.sh{background:var(--pri-l);color:var(--pri)}
+.chg i.hu{background:#FEF3C7;color:#92400E}
