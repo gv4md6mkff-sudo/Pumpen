@@ -5,7 +5,7 @@ Keine Server, keine Accounts: alle Daten liegen lokal im Browser (localStorage).
 
 ## Funktionen
 - **Heute**: Wochenleiste, Tagesworkout, verpasste Einheiten nachholen
-- **Bibliothek**: 688 Übungen inkl. 38 Kletter-/Boulderübungen durchsuchbar und filterbar, Skills, Trainingsstile, Extratraining, eigene Workouts (Builder)
+- **Bibliothek**: 798 Übungen inkl. 38 Kletter-/Boulderübungen durchsuchbar und filterbar, Skills, Trainingsstile, Extratraining, eigene Workouts (Builder)
 - **Workout**: Übungsliste, „…“-Menü (leichter/schwerer, ersetzen, entfernen), Anpassen (Dauer, Equipment, ganzes Workout härter/leichter, Übungen einzeln)
 - **Training**: Warm-up mit Countdown-Bogen, Satz-Ansicht inkl. automatischer Aufwärmsätze bei der Langhantel, Halte-Timer, Pausen-Ring, Wiederholungs-Picker, „Gib nicht auf!“-Dialog, Fortsetzen nach App-Neustart, Bildschirm bleibt an
 - **Lernlogik** nach jedem Training:

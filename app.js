@@ -1,4 +1,4 @@
-(window.RF_BUILD = window.RF_BUILD || {}).app = 84;
+(window.RF_BUILD = window.RF_BUILD || {}).app = 85;
 /* RINGFORM – App-Logik */
 (function () {
 'use strict';
@@ -69,8 +69,8 @@ function chainOf(n) { return CHAINS.find(c => c.includes(n)); }
 function variant(n, d) { const c = chainOf(n); if (!c) return null; const i = c.indexOf(n) + d; return c[i] || null; }
 
 /* ---------- Pausen nach Belastung ---------- */
-const TIERS = [['max', 'Maximalkraft', 'Skills (Lever, Planche, Flag, Muscle Up), alle Übungen mit Zusatzgewicht oder Langhantel, sonst ≤ 6 Wdh.'], ['kraft', 'Kraft', 'Grundübungen mit ≤ 10 Wdh.'], ['std', 'Muskelaufbau', 'mehr als 10 Wdh.'], ['core', 'Core', 'Bauch- und Rumpfübungen'], ['mob', 'Mobility', 'Dehnen und Mobilisieren']];
-const MAXRE = /Max Hangs|Minimum Edge|7\/53|Block Lift|Zweifinger|Campus(?! mit Füßen)|Einarmiges Blockieren|Einarmige Negativ|Limit-Bouldern|Board-Klettern|Front Lever|Back Lever|Planche|Human Flag|45 Grad Flag|Tiefe Flag|Muscle Up|Einarmige Klimmzüge|Einarmiger Beugehang|Einarmige Liegestütze|Bogenschütze Klimmzüge|Typewriter|Handstand Liegestütze|Handstand Ups|Dragon Flag(?! Raises Gehockt| Gehockt)|Straddle Ups|Skin The Cat|Wiener Handstand|Explosive Klimmzüge/;
+const TIERS = [['max', 'Maximalkraft', 'Skills (Lever, Planche, Flag, Muscle Up, Iron Cross), alle Übungen mit Zusatzgewicht oder Langhantel, sonst ≤ 6 Wdh.'], ['kraft', 'Kraft', 'Grundübungen mit ≤ 10 Wdh.'], ['std', 'Muskelaufbau', 'mehr als 10 Wdh.'], ['core', 'Core', 'Bauch- und Rumpfübungen'], ['mob', 'Mobility', 'Dehnen und Mobilisieren']];
+const MAXRE = /Iron Cross|Max Hangs|Minimum Edge|7\/53|Block Lift|Zweifinger|Campus(?! mit Füßen)|Einarmiges Blockieren|Einarmige Negativ|Limit-Bouldern|Board-Klettern|Front Lever|Back Lever|Planche|Human Flag|45 Grad Flag|Tiefe Flag|Muscle Up|Einarmige Klimmzüge|Einarmiger Beugehang|Einarmige Liegestütze|Bogenschütze Klimmzüge|Typewriter|Handstand Liegestütze|Handstand Ups|Dragon Flag(?! Raises Gehockt| Gehockt)|Straddle Ups|Skin The Cat|Wiener Handstand|Explosive Klimmzüge/;
 function restTier(n, p) {
   const ex = EX[n] || {};
   if (ex.cat === 'Mobility') return 'mob';
@@ -780,7 +780,7 @@ function learn(sess, w) {
     /* Stufenwechsel – gilt jetzt auch für Übungen mit Gewicht */
     const swap = (nx, prog, msg) => { const ni = w.ex.indexOf(it); const ew = editable(w.id); ew.ex[ni] = { ...ew.ex[ni], ex: nx }; S.prog[pkey(w.id, nx)] = { ok: 0, fail: 0, ...prog, ...(knownPresc(nx, w.id) || {}), at: Date.now() }; changes.push(msg); delete S.prog[key]; };
     const startIn = (nx, fromKg) => { const nex = EX[nx] || {}; const ncap = CAPS[exGoal(nx)][nex.timed ? 1 : 0]; const tm = nex.timed;
-      const nmax = tm ? (byLoad ? Math.min(ncap, Math.max(7, st.max)) : 10) : Math.max(3, Math.min(Math.round(ncap * .6), byLoad ? st.max : Math.round(st.max / 2)));
+      const nmax = tm ? (byLoad ? Math.min(ncap, Math.max(7, st.max)) : nx === 'Iron Cross' ? 5 : 10) : Math.max(3, Math.min(Math.round(ncap * .6), byLoad ? st.max : Math.round(st.max / 2)));
       const pinc = loadType(nx) === 'plus' ? Math.max(2.5, inc) : inc; const nkg = !nex.weighted ? 0 : nex.unilateral && !ex.unilateral ? -Math.round((curBW() || 75) * .25 / 2.5) * 2.5 : nex.loadProg ? Math.round(fromKg / 2 / 2.5) * 2.5 : (fromKg > 0 ? Math.max(pinc, Math.round(fromKg / 2 / pinc) * pinc) : pinc);
       return { kg: nkg, max: nmax, min: Math.max(1, nmax - (tm ? 3 : 2)) }; };
     const bw = curBW(); const lt = loadType(e.ex);

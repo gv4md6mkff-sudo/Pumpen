@@ -1,4 +1,4 @@
-(window.RF_BUILD = window.RF_BUILD || {}).art = 84;
+(window.RF_BUILD = window.RF_BUILD || {}).art = 85;
 /* RINGFORM – eigene Illustrationen (Platzhalter, bis eigene Fotos/Animationen im Ordner media/ liegen) */
 (function () {
 /* Posen als Gelenkpunkte: h=Kopf, n=Schulter/Nacken, p=Becken, aN/aF = Ellenbogen+Hand (nah/fern), lN/lF = Knie+Fuß */
@@ -33,7 +33,7 @@ function poseFor(ex) {
     [/Hangs|Hängen am Henkel|Repeaters|Abrahangs|Hangboard/, 'hangboard'],
     [/Planche|Lean/, 'planche'], [/Front Lever|Back Lever|Skin The Cat/, 'lever'], [/Flag(?! Raises| Gehockt)|Dragon Flag/, 'flag'],
     [/Handstand|Wall Walks|Pike/, 'handstand'], [/Spagat|Pancake|Butterfly|Frosch|Kniesitz|90 90/, 'split'],
-    [/L-Sitz|V-Sitz|Compressions|Stütz|Dips|Muscle Up|Transition|Aufschwünge/, /Dips/.test(n) ? 'dip' : /L-Sitz|V-Sitz|Compress/.test(n) ? 'lsit' : 'support'],
+    [/Iron Cross|L-Sitz|V-Sitz|Compressions|Stütz|Dips|Muscle Up|Transition|Aufschwünge/, /Dips/.test(n) ? 'dip' : /L-Sitz|V-Sitz|Compress/.test(n) ? 'lsit' : 'support'],
     [/Klimmz|Rudern|Pulls|Beugehang|Winkelhang|Aufzüge|Blockieren|Frenchies/, 'pull'], [/Hang|Hängen|Knieheben|Beinheben|Scheibenwischer/, 'hang'],
     [/Liegestütz|Plank|Mountain/, 'push'], [/Kreuzheben|Good Morning|Jefferson|Bein Curls|Ham Curls/, 'hinge'],
     [/Einbeinig.*Kniebeug|Dragon.*Kniebeug|Shrimp|Pistol|Kosaken|Skater|Sissy/, 'pistol'], [/Kniebeug|Hocke|Squat|Ausfallschritt|Wadenheben|Hip Thrust|Horse/, 'squat'],
